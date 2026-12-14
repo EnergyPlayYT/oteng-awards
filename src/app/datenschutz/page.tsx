@@ -1,0 +1,220 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { WordmarkInline } from "@/components/Wordmark";
+
+export const metadata: Metadata = {
+  title: "Datenschutzerklärung · OTENG AWARD'S",
+  robots: { index: false },
+};
+
+// Angaben zum Verantwortlichen kommen aus Umgebungsvariablen, damit keine
+// Privatadresse im öffentlichen Code steht. Mehrzeilige Adresse mit "|" trennen.
+export const dynamic = "force-dynamic";
+
+function Missing({ what }: { what: string }) {
+  return <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-300">[{what} fehlt noch]</span>;
+}
+
+function H2({ children }: { children: React.ReactNode }) {
+  return <h2 className="font-display mt-10 mb-3 text-lg tracking-[0.08em] text-[#f5d76e] sm:text-xl">{children}</h2>;
+}
+
+export default function Datenschutz() {
+  const name = process.env.LEGAL_NAME?.trim();
+  const address = process.env.LEGAL_ADDRESS?.split("|").map((l) => l.trim()).filter(Boolean);
+  const email = process.env.LEGAL_EMAIL?.trim();
+
+  return (
+    <main className="relative min-h-screen bg-[#050505] px-5 py-10 sm:py-16">
+      <div className="mx-auto max-w-3xl">
+        <Link href="/" className="inline-block opacity-90 transition-opacity hover:opacity-100">
+          <WordmarkInline />
+        </Link>
+
+        <h1 className="font-display gold-text mt-8 text-3xl tracking-[0.06em] sm:text-4xl">Datenschutzerklärung</h1>
+        <div className="hairline my-6" />
+
+        <div className="space-y-4 text-[15px] leading-relaxed text-white/80 [&_a]:text-[#f5d76e] [&_a]:underline-offset-2 [&_a:hover]:underline [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-white">
+          <p>
+            Wir nehmen den Schutz deiner Daten ernst. Diese Seite erklärt, welche Daten bei der Nutzung der Voting-Seite
+            „Oteng Award&apos;s“ verarbeitet werden, wozu und auf welcher Rechtsgrundlage. Wir verarbeiten nur so wenig
+            Daten wie möglich: kein Tracking, keine Analyse-Tools, keine Werbung.
+          </p>
+
+          <H2>1. Verantwortlicher</H2>
+          <p>
+            Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:
+            <br />
+            <strong>{name || <Missing what="Name" />}</strong>
+            <br />
+            {address?.length ? (
+              address.map((line) => (
+                <span key={line}>
+                  {line}
+                  <br />
+                </span>
+              ))
+            ) : (
+              <>
+                <Missing what="Anschrift" />
+                <br />
+              </>
+            )}
+            E-Mail: {email ? <a href={`mailto:${email}`}>{email}</a> : <Missing what="E-Mail-Adresse" />}
+          </p>
+
+          <H2>2. Hosting und Server-Logs</H2>
+          <p>
+            Die Webseite wird bei <strong>Vercel Inc.</strong>, 440 N Barranca Ave #4133, Covina, CA 91723, USA,
+            gehostet. Die Server stehen in Frankfurt am Main. Beim Aufruf der Seite verarbeitet Vercel technisch
+            notwendige Daten, insbesondere deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse sowie
+            Browser- und Geräteinformationen. Das ist erforderlich, um die Seite auszuliefern und vor Angriffen zu
+            schützen.
+          </p>
+          <p>
+            Zusätzlich wird deine IP-Adresse kurzzeitig im Arbeitsspeicher des Servers verarbeitet, um zu häufige
+            Anfragen zu begrenzen (Schutz vor Missbrauch und automatisierten Angriffen). Sie wird dabei nicht dauerhaft
+            gespeichert.
+          </p>
+          <p>
+            Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und stabilen Betrieb (Art. 6 Abs. 1
+            lit. f DSGVO). Mit Vercel besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Mehr dazu:{" "}
+            <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">
+              Datenschutzerklärung von Vercel
+            </a>
+            .
+          </p>
+
+          <H2>3. Datenbank</H2>
+          <p>
+            Die Daten der Seite (siehe Abschnitte 4 bis 6) werden in einer Datenbank des Anbieters{" "}
+            <strong>Neon, Inc.</strong> (USA) gespeichert, die in Frankfurt am Main betrieben wird. Neon verarbeitet die
+            Daten ausschließlich in unserem Auftrag (Art. 28 DSGVO). Mehr dazu:{" "}
+            <a href="https://neon.com/privacy-policy" target="_blank" rel="noopener noreferrer">
+              Datenschutzerklärung von Neon
+            </a>
+            .
+          </p>
+
+          <H2>4. Anmeldung mit Twitch</H2>
+          <p>
+            Zum Abstimmen meldest du dich über deinen Twitch-Account an. Anbieter ist{" "}
+            <strong>Twitch Interactive, Inc.</strong>, 350 Bush Street, 2nd Floor, San Francisco, CA 94104, USA. Die
+            Anmeldung findet direkt bei Twitch statt. Wir erhalten <strong>nie dein Passwort</strong> und auch nicht
+            deine E-Mail-Adresse, sondern nur:
+          </p>
+          <ul>
+            <li>deine Twitch-Nutzer-ID,</li>
+            <li>deinen Twitch-Benutzernamen und Anzeigenamen,</li>
+            <li>die Adresse deines Twitch-Profilbilds.</li>
+          </ul>
+          <p>
+            Der Zugangsschlüssel, den Twitch beim Login ausstellt, wird sofort nach dem Abruf dieser Angaben bei Twitch
+            widerrufen und nicht gespeichert. Die Daten nutzen wir, um dich anzumelden, deinen Namen und dein
+            Profilbild anzuzeigen und sicherzustellen, dass jeder Twitch-Account nur einmal abstimmen kann.
+            Rechtsgrundlage ist die Durchführung des Votings, an dem du teilnehmen möchtest (Art. 6 Abs. 1 lit. b
+            DSGVO).
+          </p>
+          <p>
+            Für die Verarbeitung bei Twitch selbst gilt die{" "}
+            <a href="https://www.twitch.tv/p/legal/privacy-notice/" target="_blank" rel="noopener noreferrer">
+              Datenschutzerklärung von Twitch
+            </a>
+            .
+          </p>
+
+          <H2>5. Abstimmung</H2>
+          <p>
+            Wenn du deine Stimmen abgibst, speichern wir zusammen mit deiner Twitch-Nutzer-ID, welchen Kandidaten du in
+            welcher Kategorie gewählt hast, und den Zeitpunkt. Das ist nötig, um die Stimmen zu zählen und
+            Mehrfachabstimmungen zu verhindern. Öffentlich gezeigt werden ausschließlich die Gesamtergebnisse (Anzahl
+            der Stimmen pro Kandidat), niemals, wer wie abgestimmt hat. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+          </p>
+
+          <H2>6. Nominierte</H2>
+          <p>
+            Für die Nominierungen zeigen wir öffentliche Twitch-Profildaten der nominierten Personen an (Twitch-Nutzer-ID,
+            Benutzername, Profilbild). Diese werden über die offizielle Twitch-Schnittstelle abgerufen und bei der
+            Preisverleihung zusammen mit den erhaltenen Stimmen gezeigt. Rechtsgrundlage ist unser berechtigtes
+            Interesse an der Durchführung der Community-Preisverleihung (Art. 6 Abs. 1 lit. f DSGVO). Wer nicht
+            nominiert sein möchte, kann uns jederzeit kontaktieren. Wir entfernen die Nominierung dann.
+          </p>
+
+          <H2>7. Profilbilder von Twitch-Servern</H2>
+          <p>
+            Profilbilder werden direkt von den Servern von Twitch (static-cdn.jtvnw.net) geladen. Dabei wird deine
+            IP-Adresse an Twitch übermittelt. Das ist technisch notwendig, um die Bilder anzuzeigen (Art. 6 Abs. 1
+            lit. f DSGVO).
+          </p>
+
+          <H2>8. Cookies und lokaler Speicher</H2>
+          <p>Wir setzen ausschließlich technisch notwendige Cookies:</p>
+          <ul>
+            <li>
+              <strong>oa_session</strong>: hält dich nach dem Twitch-Login angemeldet (14 Tage oder bis zur Abmeldung).
+            </li>
+            <li>
+              <strong>oa_oauth_state</strong>: schützt den Login-Vorgang vor Manipulation (10 Minuten).
+            </li>
+            <li>
+              <strong>oa_admin</strong>: nur für die Verwaltung der Seite (12 Stunden).
+            </li>
+          </ul>
+          <p>
+            Außerdem merkt sich dein Browser (lokaler Speicher) deine Auswahl, bis du sie endgültig absendest, damit sie
+            beim Neuladen nicht verloren geht. Nach dem Absenden wird dieser Eintrag gelöscht.
+          </p>
+          <p>
+            Diese Speicherungen sind für den von dir gewünschten Dienst unbedingt erforderlich und bedürfen daher keiner
+            Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Die Schriftarten werden von unserem eigenen Server geladen, es
+            findet keine Verbindung zu Google statt.
+          </p>
+
+          <H2>9. Übermittlung in die USA</H2>
+          <p>
+            Vercel, Neon und Twitch sind Unternehmen mit Sitz in den USA. Soweit dabei Daten in die USA übermittelt
+            werden, geschieht dies auf Grundlage des EU-US Data Privacy Framework (Angemessenheitsbeschluss, Art. 45
+            DSGVO) bzw. der EU-Standardvertragsklauseln (Art. 46 DSGVO).
+          </p>
+
+          <H2>10. Speicherdauer</H2>
+          <p>
+            Anmelde-Sitzungen enden automatisch nach Ablauf der oben genannten Zeiten. Deine Profilangaben und
+            abgegebenen Stimmen speichern wir, solange sie für die Durchführung und Nachvollziehbarkeit der jeweiligen
+            Preisverleihung erforderlich sind, und löschen sie spätestens 12 Monate nach deren Abschluss. Auf Anfrage
+            löschen wir deine Daten auch früher, soweit dem keine Pflicht zur Aufbewahrung entgegensteht.
+          </p>
+
+          <H2>11. Deine Rechte</H2>
+          <p>Du hast jederzeit das Recht auf:</p>
+          <ul>
+            <li>Auskunft über deine gespeicherten Daten (Art. 15 DSGVO),</li>
+            <li>Berichtigung (Art. 16 DSGVO) und Löschung (Art. 17 DSGVO),</li>
+            <li>Einschränkung der Verarbeitung (Art. 18 DSGVO),</li>
+            <li>Datenübertragbarkeit (Art. 20 DSGVO),</li>
+            <li>
+              Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21 DSGVO),
+            </li>
+            <li>Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO).</li>
+          </ul>
+          <p>Wende dich dafür einfach an die oben genannte Kontaktadresse.</p>
+
+          <H2>12. Freiwilligkeit</H2>
+          <p>
+            Die Teilnahme am Voting ist freiwillig. Ohne Anmeldung mit Twitch ist eine Abstimmung jedoch nicht möglich,
+            da sonst Mehrfachabstimmungen nicht verhindert werden könnten. Eine automatisierte Entscheidungsfindung oder
+            Profilbildung findet nicht statt.
+          </p>
+
+          <p className="pt-8 text-sm text-white/40">Stand: Dezember 2026</p>
+        </div>
+
+        <div className="mt-10">
+          <Link href="/" className="btn btn-ghost">
+            Zurück zur Startseite
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
