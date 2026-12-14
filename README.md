@@ -142,6 +142,16 @@ Die Bühne rendert intern immer auf 1920 × 1080 und skaliert verlustfrei auf je
 
 Die App braucht einen **dauerhaft laufenden Node-Server** (wegen der Server-Sent Events) und eine PostgreSQL-Datenbank. Gut geeignet: **Railway, Render, Fly.io** oder ein eigener VPS.
 
+### Netlify (kostenlos, aktuelle Live-Version)
+
+Live: <https://oteng-awards.netlify.app>
+
+- `netlify.toml` ist enthalten. Die Datenbank ist **Netlify Database** (Postgres): Sie wird automatisch bereitgestellt, weil `@netlify/database` installiert ist, und die Migrationen aus `netlify/database/migrations/` werden bei jedem Deploy angewendet. Prisma liest die Verbindung aus `NETLIFY_DB_URL`.
+- Live-Updates laufen dort per Polling (`NEXT_PUBLIC_REALTIME_MODE=poll`). `/api/state` wird 1 Sekunde im Netlify-CDN gecacht, sodass die Function auch bei vielen Zuschauern nur ~1× pro Sekunde läuft.
+- Umgebungsvariablen in Netlify: `APP_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (Secret), `NEXT_PUBLIC_TWITCH_CHANNEL_URL`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`.
+- Neue Datenbank-Änderungen: Prisma-Migration erzeugen **und** die SQL-Datei zusätzlich nach `netlify/database/migrations/` kopieren (Zeitstempel-Präfix, nie bestehende Dateien ändern).
+- Unter Windows lokal mit `netlify deploy --build` zu bauen scheitert an Symlink-Rechten; deshalb auf Netlify bauen lassen (Git-Anbindung im Netlify-Dashboard oder Upload ohne lokalen Build).
+
 ### Beispiel Railway / Render
 
 1. Repository verbinden, Root-Verzeichnis `oteng-awards`.
