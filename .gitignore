@@ -7,3 +7,6 @@ next-env.d.ts
 *.tsbuildinfo
 .pg.log
 .netlify
+
+.vercel
+.env*

@@ -142,9 +142,17 @@ Die Bühne rendert intern immer auf 1920 × 1080 und skaliert verlustfrei auf je
 
 Die App braucht einen **dauerhaft laufenden Node-Server** (wegen der Server-Sent Events) und eine PostgreSQL-Datenbank. Gut geeignet: **Railway, Render, Fly.io** oder ein eigener VPS.
 
-### Netlify (kostenlos, aktuelle Live-Version)
+### Vercel + Neon (kostenlos, aktuelle Live-Version)
 
-Live: <https://oteng-awards.netlify.app>
+Live: <https://oteng-awards.vercel.app> · Admin: `/admin` · OBS: `/reveal`
+
+- `vercel.json`: Region `fra1` (Frankfurt), Build über `npm run vercel-build` (wendet Prisma-Migrationen über `DATABASE_URL_UNPOOLED` an).
+- Datenbank: Neon Postgres (Free) über den Vercel Marketplace; Prisma nutzt zur Laufzeit `POSTGRES_PRISMA_URL`.
+- Env in Vercel: `APP_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (sensitive), `NEXT_PUBLIC_REALTIME_MODE=poll`, `NEXT_PUBLIC_TWITCH_CHANNEL_URL`, später `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`.
+- Neu deployen: `vercel deploy --prod` (oder `vercel git connect` für Auto-Deploy bei jedem Push).
+
+### Netlify (Alternative)
+
 
 - `netlify.toml` ist enthalten. Die Datenbank ist **Netlify Database** (Postgres): Sie wird automatisch bereitgestellt, weil `@netlify/database` installiert ist, und die Migrationen aus `netlify/database/migrations/` werden bei jedem Deploy angewendet. Prisma liest die Verbindung aus `NETLIFY_DB_URL`.
 - Live-Updates laufen dort per Polling (`NEXT_PUBLIC_REALTIME_MODE=poll`). `/api/state` wird 1 Sekunde im Netlify-CDN gecacht, sodass die Function auch bei vielen Zuschauern nur ~1× pro Sekunde läuft.
