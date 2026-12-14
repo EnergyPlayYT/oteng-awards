@@ -10,7 +10,9 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  // Direkte (nicht gepoolte) Verbindung für Migrationen. Lokal = DATABASE_URL.
+  directUrl = env("DIRECT_URL")
 }
 
 enum EventStatus {
