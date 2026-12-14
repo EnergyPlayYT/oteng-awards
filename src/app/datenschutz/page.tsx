@@ -181,9 +181,9 @@ export default function Datenschutz() {
           <H2>10. Speicherdauer</H2>
           <p>
             Anmelde-Sitzungen enden automatisch nach Ablauf der oben genannten Zeiten. Deine Profilangaben und
-            abgegebenen Stimmen speichern wir, solange sie für die Durchführung und Nachvollziehbarkeit der jeweiligen
-            Preisverleihung erforderlich sind, und löschen sie spätestens 12 Monate nach deren Abschluss. Auf Anfrage
-            löschen wir deine Daten auch früher, soweit dem keine Pflicht zur Aufbewahrung entgegensteht.
+            abgegebenen Stimmen speichern wir, solange sie für die Durchführung der Preisverleihung und die
+            Nachvollziehbarkeit ihrer Ergebnisse erforderlich sind. Auf Anfrage löschen wir deine Daten jederzeit,
+            soweit dem keine gesetzliche Pflicht zur Aufbewahrung entgegensteht.
           </p>
 
           <H2>11. Deine Rechte</H2>
