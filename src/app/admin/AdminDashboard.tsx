@@ -59,7 +59,8 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             <span className="hidden text-stone-600 sm:inline">—</span>
             <span className="eyebrow hidden sm:inline">Admin Panel</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/admin/leitfaden" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Leitfaden ↗</a>
             <a href="/" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">User-Ansicht ↗</a>
             <a href="/reveal" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Bühne /reveal ↗</a>
             <button onClick={logout} className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]" title={`Angemeldet als ${adminName}`}>
