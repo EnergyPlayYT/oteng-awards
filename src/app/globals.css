@@ -1,0 +1,645 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #050505;
+  --color-coal: #111111;
+  --color-gold: #d4af37;
+  --color-gold-light: #f5d76e;
+  --color-gold-deep: #8a6d1f;
+  --color-silver: #c0c0c0;
+  --color-bronze: #cd7f32;
+  --color-mist: #8d8a82;
+  --font-display: var(--font-cinzel), "Cinzel", Georgia, serif;
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --gold-gradient: linear-gradient(100deg, #8a6d1f 0%, #d4af37 22%, #f5d76e 45%, #fff3c4 52%, #f5d76e 60%, #d4af37 78%, #8a6d1f 100%);
+  --silver-gradient: linear-gradient(100deg, #6f6f6f 0%, #c0c0c0 30%, #ffffff 50%, #c0c0c0 70%, #6f6f6f 100%);
+  --bronze-gradient: linear-gradient(100deg, #6e3f12 0%, #cd7f32 30%, #f0b27a 50%, #cd7f32 70%, #6e3f12 100%);
+  --hairline: rgba(212, 175, 55, 0.22);
+  --ease-lux: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body {
+  background: #050505;
+  color: #f2efe6;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(212, 175, 55, 0.35);
+  color: #fff;
+}
+
+/* ───────────────────────── Typografie ───────────────────────── */
+
+.font-display {
+  font-family: var(--font-display);
+}
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+.gold-text {
+  background: var(--gold-gradient);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s linear infinite;
+}
+.silver-text {
+  background: var(--silver-gradient);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s linear infinite;
+}
+.bronze-text {
+  background: var(--bronze-gradient);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s linear infinite;
+}
+
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-shadow: 0 0 40px rgba(212, 175, 55, 0.18);
+}
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: var(--color-gold);
+}
+.ornament::before,
+.ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.7), transparent);
+}
+
+/* ───────────────────────── Flächen ───────────────────────── */
+
+.panel {
+  position: relative;
+  background: linear-gradient(180deg, rgba(24, 22, 17, 0.82), rgba(10, 10, 9, 0.88));
+  border: 1px solid var(--hairline);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 0 rgba(255, 236, 170, 0.06) inset,
+    0 30px 80px -30px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(10px);
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 60% at 50% 0%, rgba(212, 175, 55, 0.08), transparent 60%);
+}
+
+.hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.5), transparent);
+}
+
+/* ───────────────────────── Buttons ───────────────────────── */
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition:
+    transform 0.35s var(--ease-lux),
+    box-shadow 0.35s var(--ease-lux),
+    background 0.35s,
+    opacity 0.2s,
+    border-color 0.3s;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-gold-light);
+  outline-offset: 3px;
+}
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.btn-gold {
+  color: #1a1305;
+  background: linear-gradient(180deg, #f8e08a 0%, #d4af37 55%, #a8862a 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 240, 190, 0.5) inset,
+    0 10px 30px -8px rgba(212, 175, 55, 0.55);
+}
+.btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.9s var(--ease-lux);
+}
+.btn-gold:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(255, 240, 190, 0.7) inset,
+    0 18px 40px -10px rgba(212, 175, 55, 0.75);
+}
+.btn-gold:not(:disabled):hover::after {
+  transform: translateX(120%);
+}
+
+.btn-ghost {
+  color: var(--color-gold-light);
+  background: rgba(212, 175, 55, 0.04);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+}
+.btn-ghost:not(:disabled):hover {
+  background: rgba(212, 175, 55, 0.12);
+  border-color: rgba(245, 215, 110, 0.8);
+}
+
+.btn-danger {
+  color: #ffb4a8;
+  background: rgba(200, 60, 40, 0.08);
+  border: 1px solid rgba(220, 90, 70, 0.45);
+}
+.btn-danger:not(:disabled):hover {
+  background: rgba(200, 60, 40, 0.18);
+}
+
+.btn-twitch {
+  color: #fff;
+  min-height: 58px;
+  padding: 0 2rem;
+  font-size: 0.86rem;
+  background: linear-gradient(180deg, #8f5cff 0%, #6a35e0 100%);
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.9),
+    0 0 0 5px rgba(5, 5, 5, 1),
+    0 0 0 6px rgba(212, 175, 55, 0.35),
+    0 18px 50px -12px rgba(145, 70, 255, 0.6);
+}
+.btn-twitch:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(245, 215, 110, 1),
+    0 0 0 5px rgba(5, 5, 5, 1),
+    0 0 0 6px rgba(212, 175, 55, 0.6),
+    0 24px 60px -12px rgba(145, 70, 255, 0.8);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--color-gold-light);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  background: rgba(212, 175, 55, 0.05);
+  transition: all 0.25s;
+}
+.icon-btn:hover:not(:disabled) {
+  background: rgba(212, 175, 55, 0.15);
+  border-color: rgba(212, 175, 55, 0.6);
+}
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* ───────────────────────── Formulare ───────────────────────── */
+
+.field {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  color: #fff;
+  font-size: 1rem;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.field::placeholder {
+  color: #6c685e;
+}
+.field:focus {
+  outline: none;
+  border-color: rgba(245, 215, 110, 0.8);
+  box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.12);
+}
+.label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #b9b2a0;
+}
+
+/* ───────────────────────── Kandidatenkarten ───────────────────────── */
+
+.nominee-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.4rem 0.9rem 1.2rem;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(28, 26, 21, 0.9), rgba(12, 12, 11, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition:
+    transform 0.45s var(--ease-lux),
+    border-color 0.45s,
+    box-shadow 0.45s var(--ease-lux);
+  isolation: isolate;
+  text-align: center;
+}
+.nominee-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(212, 175, 55, 0.35);
+  box-shadow: 0 24px 50px -24px rgba(212, 175, 55, 0.35);
+}
+.nominee-card:focus-visible {
+  outline: 2px solid var(--color-gold-light);
+  outline-offset: 3px;
+}
+/* animierter Goldrahmen bei Auswahl */
+.nominee-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 21px;
+  padding: 2px;
+  background: conic-gradient(from var(--angle, 0deg), #8a6d1f, #f5d76e, #fff3c4, #d4af37, #8a6d1f, #f5d76e, #8a6d1f);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.5s var(--ease-lux),
+    transform 0.5s var(--ease-lux);
+  z-index: -1;
+  pointer-events: none;
+}
+.nominee-card[data-selected="true"] {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgba(52, 42, 16, 0.92), rgba(16, 14, 9, 0.96));
+  box-shadow:
+    0 0 50px -10px rgba(212, 175, 55, 0.5),
+    0 24px 50px -24px rgba(0, 0, 0, 0.9);
+}
+.nominee-card[data-selected="true"]::before {
+  opacity: 1;
+  transform: scale(1);
+  animation: spin-angle 5s linear infinite;
+}
+.nominee-card[data-dimmed="true"] {
+  opacity: 0.55;
+}
+.nominee-card[data-dimmed="true"]:hover {
+  opacity: 0.9;
+}
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.avatar-ring {
+  position: relative;
+  border-radius: 999px;
+  padding: 3px;
+  background: linear-gradient(145deg, rgba(212, 175, 55, 0.65), rgba(60, 50, 25, 0.4) 50%, rgba(212, 175, 55, 0.5));
+}
+.avatar-ring img {
+  display: block;
+  border-radius: 999px;
+  object-fit: cover;
+  background: #141414;
+}
+
+.nominee-avatar img {
+  width: 88px !important;
+  height: 88px !important;
+}
+@media (min-width: 640px) {
+  .nominee-avatar img {
+    width: 116px !important;
+    height: 116px !important;
+  }
+}
+
+.check-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #1a1305;
+  background: linear-gradient(180deg, #f8e08a, #d4af37);
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.6);
+  animation: pop-in 0.45s var(--ease-lux);
+}
+
+/* ───────────────────────── Modal ───────────────────────── */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  animation: fade-in 0.3s ease;
+}
+.modal {
+  width: 100%;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  animation: modal-in 0.5s var(--ease-lux);
+}
+
+/* ───────────────────────── Status-Pills ───────────────────────── */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+.pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+.pill.live .dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+/* ───────────────────────── Hintergrund ───────────────────────── */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 55% at 50% -10%, rgba(212, 175, 55, 0.16), transparent 70%),
+    radial-gradient(50% 40% at 50% 110%, rgba(212, 175, 55, 0.07), transparent 70%),
+    linear-gradient(180deg, #0a0907 0%, #050505 45%, #050505 100%);
+}
+.backdrop .rays {
+  position: absolute;
+  left: 50%;
+  top: -60vmax;
+  width: 200vmax;
+  height: 200vmax;
+  margin-left: -100vmax;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(245, 215, 110, 0.05) 0deg 3deg, transparent 3deg 14deg);
+  -webkit-mask: radial-gradient(closest-side, #000 10%, transparent 72%);
+  mask: radial-gradient(closest-side, #000 10%, transparent 72%);
+  animation: rotate 240s linear infinite;
+  opacity: 0.8;
+}
+.backdrop .sheen {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 42%, rgba(245, 215, 110, 0.06) 50%, transparent 58%);
+  animation: sheen 14s ease-in-out infinite;
+}
+.backdrop .vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
+}
+.backdrop canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ───────────────────────── Twitch-Logo (Dankesseite) ───────────────────────── */
+
+.twitch-gold {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  border-radius: 40px;
+  transition: transform 0.5s var(--ease-lux);
+}
+.twitch-gold::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(212, 175, 55, 0.35), transparent);
+  animation: breathe 3.6s ease-in-out infinite;
+}
+.twitch-gold:hover {
+  transform: scale(1.07) rotate(-2deg);
+}
+.twitch-gold svg {
+  position: relative;
+  filter: drop-shadow(0 10px 30px rgba(212, 175, 55, 0.45));
+}
+
+/* ───────────────────────── Keyframes ───────────────────────── */
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -20% 0;
+  }
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spin-angle {
+  to {
+    --angle: 360deg;
+  }
+}
+@keyframes sheen {
+  0%,
+  60% {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(60%);
+    opacity: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+@keyframes pop-in {
+  0% {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.9s var(--ease-lux) both;
+}
+.animate-fade-in {
+  animation: fade-in 0.9s ease both;
+}
+.delay-1 {
+  animation-delay: 0.12s;
+}
+.delay-2 {
+  animation-delay: 0.24s;
+}
+.delay-3 {
+  animation-delay: 0.36s;
+}
+.delay-4 {
+  animation-delay: 0.48s;
+}
+.delay-5 {
+  animation-delay: 0.6s;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+/* Reduzierte Bewegung respektieren – ausgenommen die Reveal-Bühne: sie ist ein
+   Broadcast-Output (OBS) und richtet sich an die Stream-Zuschauer, nicht an den PC,
+   auf dem sie läuft. */
+@media (prefers-reduced-motion: reduce) {
+  :not(.stage):not(.stage *),
+  :not(.stage):not(.stage *)::before,
+  :not(.stage):not(.stage *)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

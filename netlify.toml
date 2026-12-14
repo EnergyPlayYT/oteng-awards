@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Netlify-Functions halten keine Dauerverbindungen → Live-Updates per Polling
+  NEXT_PUBLIC_REALTIME_MODE = "poll"

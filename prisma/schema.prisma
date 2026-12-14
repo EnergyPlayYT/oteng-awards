@@ -1,0 +1,169 @@
+// OTENG AWARD'S – Datenmodell
+// Ein "VotingEvent" bündelt Kategorien, Stimmen und den Reveal-Zustand.
+// Es gibt immer genau ein aktuelles Event (das jüngste, das nicht archiviert ist).
+
+generator client {
+  provider      = "prisma-client-js"
+  // "native" für lokal, rhel-openssl-3.0.x für Netlify/AWS-Lambda
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  SETUP // Konfiguration, Voting noch nicht gestartet
+  VOTING // Abstimmung läuft, Konfiguration eingefroren
+  CLOSED // Abstimmung beendet, Ergebnisse berechnet, noch nicht öffentlich
+  REVEAL // Präsentationsmodus aktiv
+}
+
+model User {
+  id          String   @id @default(cuid())
+  twitchId    String   @unique
+  login       String
+  displayName String
+  avatarUrl   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sessions Session[]
+  ballots  Ballot[]
+}
+
+model Admin {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+// Serverseitige Sessions. Im Cookie liegt nur ein zufälliges Token,
+// in der Datenbank nur dessen SHA-256-Hash.
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String?
+  adminId   String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user  User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
+
+model VotingEvent {
+  id        String      @id @default(cuid())
+  name      String      @default("Oteng Award's")
+  status    EventStatus @default(SETUP)
+  startedAt DateTime?
+  endedAt   DateTime?
+  // Beim Votingstart eingefrorene Konfiguration (Kategorien, Reihenfolge, Kandidaten)
+  config    Json?
+  // Beim Votingende berechnete Ergebnisse in Reveal-Reihenfolge (geheim!)
+  results   Json?
+  // Wird bei jeder öffentlich relevanten Änderung erhöht (Echtzeit-Sync)
+  version   Int         @default(1)
+  createdAt DateTime    @default(now())
+
+  categories Category[]
+  ballots    Ballot[]
+  votes      Vote[]
+  reveal     RevealState?
+}
+
+model Category {
+  id           String   @id @default(cuid())
+  eventId      String
+  name         String
+  abbreviation String?
+  description  String?
+  // 1 = wichtigste Kategorie (wird zuletzt enthüllt)
+  priority     Int
+  createdAt    DateTime @default(now())
+
+  event    VotingEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  nominees CategoryNominee[]
+  votes    Vote[]
+
+  @@index([eventId, priority])
+}
+
+model Nominee {
+  id          String   @id @default(cuid())
+  twitchId    String   @unique
+  login       String
+  displayName String
+  avatarUrl   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  categories CategoryNominee[]
+  votes      Vote[]
+}
+
+model CategoryNominee {
+  categoryId String
+  nomineeId  String
+  addedAt    DateTime @default(now())
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  nominee  Nominee  @relation(fields: [nomineeId], references: [id], onDelete: Cascade)
+
+  // Ein Kandidat kann pro Kategorie nur einmal existieren
+  @@id([categoryId, nomineeId])
+}
+
+// Teilnahme-Nachweis: genau ein Ballot pro Twitch-Account und Event.
+// Der Unique-Index ist die letzte Verteidigungslinie gegen Doppel-Votes,
+// auch bei parallel eintreffenden Requests.
+model Ballot {
+  id            String   @id @default(cuid())
+  eventId       String
+  userId        String
+  voterTwitchId String
+  createdAt     DateTime @default(now())
+
+  event VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@unique([eventId, voterTwitchId])
+}
+
+model Vote {
+  id            String   @id @default(cuid())
+  ballotId      String
+  eventId       String
+  voterTwitchId String
+  categoryId    String
+  nomineeId     String
+  createdAt     DateTime @default(now())
+
+  ballot   Ballot      @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  event    VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  nominee  Nominee     @relation(fields: [nomineeId], references: [id], onDelete: Cascade)
+
+  // Eine Stimme pro Nutzer und Kategorie
+  @@unique([eventId, voterTwitchId, categoryId])
+  @@index([categoryId, nomineeId])
+}
+
+model RevealState {
+  eventId       String   @id
+  // -1 = Eröffnungsbildschirm, 0..n-1 = Kategorie in Reveal-Reihenfolge
+  categoryIndex Int      @default(-1)
+  // Anzahl bereits enthüllter Platzierungsgruppen der aktuellen Kategorie
+  revealedCount Int      @default(0)
+  finale        Boolean  @default(false)
+  paused        Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
+
+  event VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
