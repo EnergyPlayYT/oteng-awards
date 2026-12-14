@@ -43,7 +43,8 @@ export default function Datenschutz() {
 
           <H2>1. Verantwortlicher</H2>
           <p>
-            Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:
+            Verantwortlich im Sinne der Datenschutz-Grundverordnung (DSGVO) und des österreichischen
+            Datenschutzgesetzes (DSG) ist:
             <br />
             <strong>{name || <Missing what="Name" />}</strong>
             <br />
@@ -166,7 +167,7 @@ export default function Datenschutz() {
           </p>
           <p>
             Diese Speicherungen sind für den von dir gewünschten Dienst unbedingt erforderlich und bedürfen daher keiner
-            Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Die Schriftarten werden von unserem eigenen Server geladen, es
+            Einwilligung (§ 165 Abs. 3 TKG 2021). Die Schriftarten werden von unserem eigenen Server geladen, es
             findet keine Verbindung zu Google statt.
           </p>
 
@@ -195,7 +196,13 @@ export default function Datenschutz() {
             <li>
               Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21 DSGVO),
             </li>
-            <li>Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO).</li>
+            <li>
+              Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO), in Österreich bei der{" "}
+              <a href="https://www.dsb.gv.at" target="_blank" rel="noopener noreferrer">
+                Österreichischen Datenschutzbehörde
+              </a>
+              , Barichgasse 40–42, 1030 Wien.
+            </li>
           </ul>
           <p>Wende dich dafür einfach an die oben genannte Kontaktadresse.</p>
 
