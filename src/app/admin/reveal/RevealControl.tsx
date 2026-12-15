@@ -6,6 +6,7 @@ import { api, ApiError, Avatar, ConfirmModal, ErrorNote, Spinner } from "@/compo
 import { ClipPlayerModal, ClipThumb } from "@/components/clips";
 import { groupSize, placeTone } from "@/lib/results";
 import type { ClipInfo } from "@/lib/types";
+import type { AdminOverviewDTO } from "../types";
 import { StatusPill, useAdminOverview, useToast } from "../shared";
 
 type Action = "start" | "next" | "nextCategory" | "back" | "pause" | "resume";
@@ -13,6 +14,32 @@ type Action = "start" | "next" | "nextCategory" | "back" | "pause" | "resume";
 /** Reveal-Kontrollpanel – nur für den Admin, getrennt von der öffentlichen Bühne. */
 export default function RevealControl() {
   const { data, error, refresh } = useAdminOverview(1500);
+  return <RevealPanel data={data} error={error} refresh={refresh} send={sendLive} stageUrl="/reveal" />;
+}
+
+const sendLive = (json: RevealRequest) => api("/api/admin/reveal", { method: "POST", json });
+
+export type RevealRequest =
+  | { action: Action; expected?: { categoryIndex: number; revealedCount: number; finale: boolean } }
+  | { action: "playClip"; clipId: string }
+  | { action: "stopClip" };
+
+/** Oberfläche der Steuerung. Mit `embedded` läuft sie im Testbereich auf lokalen Daten. */
+export function RevealPanel({
+  data,
+  error,
+  refresh,
+  send,
+  stageUrl,
+  embedded = false,
+}: {
+  data: AdminOverviewDTO | null;
+  error: string | null;
+  refresh: () => Promise<void>;
+  send: (json: RevealRequest) => Promise<unknown>;
+  stageUrl: string;
+  embedded?: boolean;
+}) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(false);
@@ -35,12 +62,9 @@ export default function RevealControl() {
       if (!reveal || busy) return;
       setBusy(true);
       try {
-        await api("/api/admin/reveal", {
-          method: "POST",
-          json: {
-            action,
-            expected: { categoryIndex: reveal.categoryIndex, revealedCount: reveal.revealedCount, finale: reveal.finale },
-          },
+        await send({
+          action,
+          expected: { categoryIndex: reveal.categoryIndex, revealedCount: reveal.revealedCount, finale: reveal.finale },
         });
         // Kurze Sperre, damit die Animation auf der Bühne ablaufen kann und nichts doppelt ausgelöst wird
         if (action === "next" || action === "nextCategory" || action === "start") {
@@ -56,7 +80,7 @@ export default function RevealControl() {
         setBusy(false);
       }
     },
-    [reveal, busy, refresh, toast, nextGroup],
+    [reveal, busy, refresh, toast, nextGroup, send],
   );
 
   /** Startet bzw. beendet einen enthüllten Clip auf der öffentlichen Bühne. */
@@ -64,7 +88,7 @@ export default function RevealControl() {
     if (busy) return;
     setBusy(true);
     try {
-      await api("/api/admin/reveal", { method: "POST", json: clipId ? { action: "playClip", clipId } : { action: "stopClip" } });
+      await send(clipId ? { action: "playClip", clipId } : { action: "stopClip" });
     } catch (e) {
       toast.err(e);
     } finally {
@@ -122,9 +146,9 @@ export default function RevealControl() {
 
   return (
     <>
-      <Backdrop density={0.25} intensity={0.6} />
-      <main className="relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+      {!embedded && <Backdrop density={0.25} intensity={0.6} />}
+      <div className={embedded ? "" : "relative z-10 mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8"}>
+        {!embedded && <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <WordmarkInline />
             <span className="eyebrow hidden sm:inline">Reveal-Steuerung</span>
@@ -133,7 +157,7 @@ export default function RevealControl() {
             <StatusPill status={data.event.status} />
             <a href="/admin" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">← Dashboard</a>
           </div>
-        </header>
+        </header>}
 
         {data.event.status !== "REVEAL" ? (
           <div className="panel mx-auto mt-16 max-w-xl p-8 text-center">
@@ -153,21 +177,23 @@ export default function RevealControl() {
             )}
           </div>
         ) : (
-          <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             {/* Live-Vorschau der Bühne */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <p className="eyebrow">Live-Vorschau · /reveal</p>
-                <a href="/reveal" target="_blank" className="text-xs text-stone-400 hover:text-[var(--color-gold-light)]">
+                <p className="eyebrow">{embedded ? "Vorschau der Testbühne" : "Live-Vorschau · /reveal"}</p>
+                <a href={stageUrl} target="_blank" className="text-xs text-stone-400 hover:text-[var(--color-gold-light)]">
                   In neuem Fenster öffnen ↗
                 </a>
               </div>
               <div className="overflow-hidden rounded-2xl border border-[var(--hairline)] bg-black shadow-2xl" style={{ aspectRatio: "16 / 9" }}>
-                <iframe src="/reveal?preview=1" allow="autoplay; fullscreen" title="Bühnen-Vorschau" className="h-full w-full" />
+                <iframe src={`${stageUrl}?preview=1`} allow="autoplay; fullscreen" title="Bühnen-Vorschau" className="h-full w-full" />
               </div>
               <p className="text-xs leading-relaxed text-stone-500">
-                Diese Vorschau zeigt exakt das, was Zuschauer und OBS sehen. Das Kontrollpanel selbst ist nie Teil der
-                öffentlichen Ansicht. Tastatur: <kbd className="text-stone-300">Leertaste</kbd>/<kbd className="text-stone-300">→</kbd>{" "}
+                {embedded
+                  ? "Clips und Ton laufen erst im neuen Fenster richtig. Zuschauer sehen von diesem Test nichts."
+                  : "Diese Vorschau zeigt exakt das, was Zuschauer und OBS sehen. Das Kontrollpanel selbst ist nie Teil der öffentlichen Ansicht."}{" "}
+                Tastatur: <kbd className="text-stone-300">Leertaste</kbd>/<kbd className="text-stone-300">→</kbd>{" "}
                 weiter, <kbd className="text-stone-300">←</kbd> zurück, <kbd className="text-stone-300">P</kbd> Pause.
               </p>
             </section>
@@ -239,7 +265,7 @@ export default function RevealControl() {
                 <div className="panel p-5 sm:p-6">
                   <p className="eyebrow relative">Clip auf der Bühne</p>
                   <p className="relative mt-2 text-xs leading-relaxed text-stone-500">
-                    Spielt einen bereits enthüllten Clip groß auf /reveal ab. Die Vorschau links ist stumm und zeigt oft nur das
+                    Spielt einen bereits enthüllten Clip groß auf der Bühne ab. Die Vorschau links ist stumm und zeigt oft nur das
                     Standbild, auf der Bühne läuft er. Die nächste Enthüllung beendet ihn automatisch.
                   </p>
                   <ul className="relative mt-4 space-y-2">
@@ -340,7 +366,7 @@ export default function RevealControl() {
             </section>
           </div>
         )}
-      </main>
+      </div>
 
       <ConfirmModal
         open={enterOpen}

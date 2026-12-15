@@ -120,6 +120,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
     <div class="link"><b>Admin-Panel</b><a href="https://oteng-awards.vercel.app/admin">oteng-awards.vercel.app/admin</a><small>Verwaltung und Start / Ende des Votings</small></div>
     <div class="link"><b>Einsende-Formular</b><a href="https://oteng-awards.vercel.app/einreichen">oteng-awards.vercel.app/einreichen</a><small>Vor dem Voting im Chat teilen</small></div>
     <div class="link"><b>Einsendungen prüfen</b><a href="https://oteng-awards.vercel.app/admin/einsendungen">oteng-awards.vercel.app/admin/einsendungen</a><small>Vorschläge übernehmen oder ablehnen</small></div>
+    <div class="link"><b>Testbereich</b><a href="https://oteng-awards.vercel.app/admin/test">oteng-awards.vercel.app/admin/test</a><small>Alles gefahrlos ausprobieren</small></div>
     <div class="link"><b>Reveal-Steuerung</b><a href="https://oteng-awards.vercel.app/admin/reveal">oteng-awards.vercel.app/admin/reveal</a><small>Nur auf deinem eigenen Gerät öffnen</small></div>
     <div class="link"><b>OBS-Bühne</b><a href="https://oteng-awards.vercel.app/reveal">oteng-awards.vercel.app/reveal</a><small>Mit Soundeffekten: <code>/reveal?sound=1</code></small></div>
   </div>
@@ -148,6 +149,15 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
     <li><strong>Clips hinzufügen:</strong> In einer Clip-Kategorie den Twitch-Link des Clips einfügen. Titel, Bild und Ersteller kommen automatisch von Twitch. Clips kannst du abspielen, entfernen oder in eine andere Clip-Kategorie verschieben.</li>
     <li><strong>Reveal Priority</strong> festlegen, mit den Pfeilen oder per Ziehen. <strong>Oben steht die wichtigste Kategorie.</strong> In der Show wird von unten nach oben enthüllt, die oberste Kategorie ist also das große Finale.</li>
   </ol>
+
+  <h3>Vorher alles testen</h3>
+  <p>Im Admin-Panel oben auf <strong>„Testbereich“</strong>. Dort spielst du Einsendung, Voting und Show mit einer Kopie deiner Kategorien durch. Das echte Event bleibt unverändert, und Zuschauer sehen davon nichts.</p>
+  <ul>
+    <li><strong>Einsendung:</strong> Clip-Link oder Twitch-Namen eingeben. Die Angaben kommen dabei wirklich von Twitch.</li>
+    <li><strong>Voting:</strong> selbst abstimmen, danach kommen erfundene Stimmen dazu. Auch ein Gleichstand lässt sich testen.</li>
+    <li><strong>Show:</strong> die echte Steuerung mit Testdaten. Für OBS gibt es die Adresse <code>/reveal/test?sound=1</code>, dort läuft eine Testshow mit Ton von selbst. Nach dem Test in OBS wieder <code>/reveal</code> eintragen.</li>
+    <li>Auf jeder Testbühne steht oben links „TESTLAUF“.</li>
+  </ul>
 
   <h3>Einsendungen der Zuschauer</h3>
   <p>Bis zum Votingstart können Zuschauer mit Twitch-Login Kategorien, Kandidaten und Clips vorschlagen. Die Vorschläge landen nur bei dir, nichts erscheint automatisch im Voting.</p>
@@ -227,7 +237,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <ul>
     <li>Clip-Kategorien laufen mit denselben Knöpfen. Auf der Bühne erscheinen Clip-Bild, Titel, Ersteller, Platz und Stimmen.</li>
     <li>Nach einer Enthüllung kannst du den Clip unter <strong>„Clip auf der Bühne“</strong> mit <strong>„Abspielen“</strong> groß zeigen. Er endet mit „Beenden“ oder der nächsten Enthüllung.</li>
-    <li>Damit der Clip-Ton im Stream landet, in der OBS-Browserquelle „Audio über OBS steuern“ einschalten. Vor der Show einmal testen.</li>
+    <li>Damit der Clip-Ton im Stream landet, in der OBS-Browserquelle „Audio über OBS steuern“ einschalten. Vor der Show einmal im Testbereich prüfen.</li>
   </ul>
 
   <div class="note alert"><strong>Spoiler-Gefahr:</strong> Die Reveal-Steuerung zeigt unter „Als Nächstes“ schon, wer kommt. Dieses Fenster darf nie im Stream oder auf einem geteilten Bildschirm zu sehen sein.</div>

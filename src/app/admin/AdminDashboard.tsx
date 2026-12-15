@@ -69,6 +69,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
                 </span>
               )}
             </a>
+            <a href="/admin/test" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Testbereich</a>
             <a href="/admin/leitfaden" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Leitfaden ↗</a>
             <a href="/" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">User-Ansicht ↗</a>
             <a href="/reveal" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Bühne /reveal ↗</a>

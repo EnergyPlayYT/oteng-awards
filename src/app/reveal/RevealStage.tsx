@@ -15,6 +15,11 @@ import { useStageSound } from "./sound";
  */
 export default function RevealStage() {
   const { state } = useLiveState();
+  return <Stage state={state} />;
+}
+
+/** Bühne zu einem beliebigen Zustand. `test` kennzeichnet den Testlauf sichtbar. */
+export function Stage({ state, test = false }: { state: PublicState | null; test?: boolean }) {
   const scale = useStageScale();
   const sound = useStageSound();
 
@@ -86,6 +91,15 @@ export default function RevealStage() {
         )}
       </div>
       {reveal?.playingClip && !reveal.paused && <StageClip key={reveal.playingClip.id} clip={reveal.playingClip} scale={scale} />}
+      {/* Neben, nie über dem Player: Verdeckte Clips startet Twitch nicht */}
+      {test && (
+        <div
+          className="pointer-events-none fixed z-[60] rounded-md border border-sky-300/50 bg-black/80 font-bold tracking-[0.1em] text-sky-200"
+          style={{ left: 22 * scale, top: 22 * scale, padding: `${6 * scale}px ${12 * scale}px`, fontSize: 18 * scale }}
+        >
+          TESTLAUF
+        </div>
+      )}
     </div>
   );
 }

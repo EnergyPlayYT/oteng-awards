@@ -242,18 +242,23 @@ function ThankYou({ channelUrl }: { channelUrl: string }) {
 
 // ───────────────────────────────────────────── Voting
 
-function Voting({
+type Selections = { selections: Record<string, string>; clipSelections: Record<string, string> };
+
+export function Voting({
   state,
   user,
   onVoted,
   onLogout,
   onAlreadyVoted,
+  send = (json) => api("/api/vote", { method: "POST", json }),
 }: {
   state: PublicState;
   user: NonNullable<Me["user"]>;
   onVoted: () => void;
-  onLogout: () => void;
-  onAlreadyVoted: () => void;
+  onLogout?: () => void;
+  onAlreadyVoted?: () => void;
+  /** Überträgt den Stimmzettel. Der Testbereich im Admin speichert ihn nur lokal. */
+  send?: (s: Selections) => Promise<unknown>;
 }) {
   const categories = useMemo(() => state.voting ?? [], [state.voting]);
   const storageKey = `oa-draft:${state.eventId}:${user.twitchId}`;
@@ -298,7 +303,7 @@ function Voting({
       // Personen- und Clip-Stimmen getrennt übertragen
       const pick = (clip: boolean) =>
         Object.fromEntries(categories.filter((c) => isClipCategory(c) === clip && valid[c.id]).map((c) => [c.id, valid[c.id]]));
-      await api("/api/vote", { method: "POST", json: { selections: pick(false), clipSelections: pick(true) } });
+      await send({ selections: pick(false), clipSelections: pick(true) });
       try {
         localStorage.removeItem(storageKey);
       } catch {}
@@ -306,7 +311,7 @@ function Voting({
       onVoted();
     } catch (e) {
       setConfirm(false);
-      if (e instanceof ApiError && e.code === "ALREADY_VOTED") onAlreadyVoted();
+      if (e instanceof ApiError && e.code === "ALREADY_VOTED") onAlreadyVoted?.();
       else setError(e instanceof Error ? e.message : "Unbekannter Fehler");
     } finally {
       setBusy(false);
@@ -321,9 +326,11 @@ function Voting({
         <div className="flex items-center gap-3">
           <div className="hidden text-right sm:block">
             <div className="text-sm font-semibold text-stone-100">{user.displayName}</div>
-            <button onClick={onLogout} className="text-xs text-stone-500 hover:text-[var(--color-gold-light)]">
-              Abmelden
-            </button>
+            {onLogout && (
+              <button onClick={onLogout} className="text-xs text-stone-500 hover:text-[var(--color-gold-light)]">
+                Abmelden
+              </button>
+            )}
           </div>
           <Avatar src={user.avatarUrl} alt={user.displayName} size={44} />
         </div>

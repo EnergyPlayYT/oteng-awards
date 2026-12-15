@@ -24,7 +24,6 @@ export default function SubmitClient() {
   const [me, setMe] = useState<Me | null>(null);
   const [page, setPage] = useState<SubmissionPageDTO | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [kind, setKind] = useState<SubmissionType | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -41,10 +40,9 @@ export default function SubmitClient() {
   // Neu laden, sobald sich das Event ändert (neue Kategorie, Votingstart …)
   useEffect(() => void load(), [load, state?.eventId, state?.version]);
 
-  const submit = async (body: unknown, message: string) => {
+  const submit: OnSubmit = async (body, message) => {
     await api("/api/submissions", { method: "POST", json: body });
     setDone(message);
-    setKind(null);
     await load();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -108,33 +106,7 @@ export default function SubmitClient() {
               </div>
             ) : (
               <>
-                <div className="mt-12 grid gap-3 sm:grid-cols-3 sm:gap-5">
-                  {KINDS.map((k) => (
-                    <button
-                      key={k.type}
-                      className="nominee-card !items-start !px-6 !py-6 !text-left"
-                      data-selected={kind === k.type}
-                      aria-pressed={kind === k.type}
-                      onClick={() => {
-                        setDone(null);
-                        setKind(kind === k.type ? null : k.type);
-                      }}
-                    >
-                      <span className="text-2xl text-[var(--color-gold)]" aria-hidden>{k.icon}</span>
-                      <span className="font-serif text-2xl text-stone-100">{k.title}</span>
-                      <span className="text-sm leading-relaxed text-stone-400">{k.text}</span>
-                    </button>
-                  ))}
-                </div>
-                {kind && (
-                  <section className="panel animate-fade-up mt-6 p-5 sm:p-8" key={kind}>
-                    <div className="relative">
-                      {kind === "CATEGORY" && <CategoryForm onSubmit={submit} />}
-                      {kind === "CANDIDATE" && <CandidateForm categories={page.categories.filter((c) => c.type === "CANDIDATE")} onSubmit={submit} />}
-                      {kind === "CLIP" && <ClipForm onSubmit={submit} />}
-                    </div>
-                  </section>
-                )}
+                <SubmitForms categories={page.categories} onSubmit={submit} onKindChange={() => setDone(null)} />
                 {page.mine.length > 0 && (
                   <section className="mt-14">
                     <p className="eyebrow">Deine Einsendungen ({page.mine.length})</p>
@@ -161,17 +133,77 @@ export default function SubmitClient() {
   );
 }
 
-type OnSubmit = (body: unknown, message: string) => Promise<void>;
+export type Picked = TwitchResult | Omit<ClipInfo, "id">;
+type Body =
+  | { type: "CATEGORY"; name: string; abbreviation: string; description: string; reason: string }
+  | { type: "CANDIDATE"; categoryId: string; twitchId: string }
+  | { type: "CLIP"; url: string };
+/** `picked` enthält das gewählte Profil bzw. den geladenen Clip (nur zur Anzeige, der Server prüft selbst). */
+export type OnSubmit = (body: Body, message: string, picked?: Picked) => Promise<void>;
+
+const LIVE_ENDPOINTS = { search: "/api/submissions/twitch-search", clip: "/api/submissions/clip-preview" };
+
+/** Auswahl und Formulare. Auch der Testbereich im Admin nutzt sie, mit eigenen Endpunkten. */
+export function SubmitForms({
+  categories,
+  onSubmit,
+  onKindChange,
+  endpoints = LIVE_ENDPOINTS,
+}: {
+  categories: SubmissionPageDTO["categories"];
+  onSubmit: OnSubmit;
+  onKindChange?: () => void;
+  endpoints?: typeof LIVE_ENDPOINTS;
+}) {
+  const [kind, setKind] = useState<SubmissionType | null>(null);
+  const submit: OnSubmit = async (...args) => {
+    await onSubmit(...args);
+    setKind(null);
+  };
+  return (
+    <>
+      <div className="mt-12 grid gap-3 sm:grid-cols-3 sm:gap-5">
+        {KINDS.map((k) => (
+          <button
+            key={k.type}
+            className="nominee-card !items-start !px-6 !py-6 !text-left"
+            data-selected={kind === k.type}
+            aria-pressed={kind === k.type}
+            onClick={() => {
+              onKindChange?.();
+              setKind(kind === k.type ? null : k.type);
+            }}
+          >
+            <span className="text-2xl text-[var(--color-gold)]" aria-hidden>{k.icon}</span>
+            <span className="font-serif text-2xl text-stone-100">{k.title}</span>
+            <span className="text-sm leading-relaxed text-stone-400">{k.text}</span>
+          </button>
+        ))}
+      </div>
+      {kind && (
+        <section className="panel animate-fade-up mt-6 p-5 sm:p-8" key={kind}>
+          <div className="relative">
+            {kind === "CATEGORY" && <CategoryForm onSubmit={submit} />}
+            {kind === "CANDIDATE" && (
+              <CandidateForm categories={categories.filter((c) => c.type === "CANDIDATE")} onSubmit={submit} endpoint={endpoints.search} />
+            )}
+            {kind === "CLIP" && <ClipForm onSubmit={submit} endpoint={endpoints.clip} />}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
 
 /** Absenden mit Ladezustand und Fehlermeldung. */
 function useSubmit(onSubmit: OnSubmit) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const send = async (body: unknown, message: string) => {
+  const send: OnSubmit = async (body, message, picked) => {
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(body, message);
+      await onSubmit(body, message, picked);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Einsendung fehlgeschlagen.");
       setBusy(false);
@@ -220,7 +252,7 @@ function CategoryForm({ onSubmit }: { onSubmit: OnSubmit }) {
   );
 }
 
-function CandidateForm({ categories, onSubmit }: { categories: SubmissionPageDTO["categories"]; onSubmit: OnSubmit }) {
+function CandidateForm({ categories, onSubmit, endpoint }: { categories: SubmissionPageDTO["categories"]; onSubmit: OnSubmit; endpoint: string }) {
   const [categoryId, setCategoryId] = useState("");
   const [selected, setSelected] = useState<TwitchResult | null>(null);
   const { busy, error, setError, send } = useSubmit(onSubmit);
@@ -255,7 +287,7 @@ function CandidateForm({ categories, onSubmit }: { categories: SubmissionPageDTO
       </div>
       <p className="label mt-7">2. Twitch-Account suchen</p>
       <TwitchUserPicker
-        endpoint="/api/submissions/twitch-search"
+        endpoint={endpoint}
         selected={selected}
         onSelect={(r) => {
           setSelected(r);
@@ -271,6 +303,7 @@ function CandidateForm({ categories, onSubmit }: { categories: SubmissionPageDTO
           void send(
             { type: "CANDIDATE", categoryId, twitchId: selected!.twitchId },
             `Danke! ${selected!.displayName} wurde für „${category!.name}“ vorgeschlagen.`,
+            selected!,
           )
         }
       >
@@ -280,7 +313,7 @@ function CandidateForm({ categories, onSubmit }: { categories: SubmissionPageDTO
   );
 }
 
-function ClipForm({ onSubmit }: { onSubmit: OnSubmit }) {
+function ClipForm({ onSubmit, endpoint }: { onSubmit: OnSubmit; endpoint: string }) {
   const [url, setUrl] = useState("");
   const [clip, setClip] = useState<Omit<ClipInfo, "id"> | null>(null);
   const [checking, setChecking] = useState(false);
@@ -296,7 +329,7 @@ function ClipForm({ onSubmit }: { onSubmit: OnSubmit }) {
     }
     setChecking(true);
     try {
-      setClip((await api<{ clip: Omit<ClipInfo, "id"> }>("/api/submissions/clip-preview", { method: "POST", json: { url } })).clip);
+      setClip((await api<{ clip: Omit<ClipInfo, "id"> }>(endpoint, { method: "POST", json: { url } })).clip);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Clip konnte nicht geladen werden.");
     } finally {
@@ -345,7 +378,7 @@ function ClipForm({ onSubmit }: { onSubmit: OnSubmit }) {
               type="button"
               className="btn btn-gold mt-5 sm:mt-auto sm:self-start"
               disabled={busy}
-              onClick={() => void send({ type: "CLIP", url }, `Danke! Der Clip „${clip.title}“ wurde eingereicht.`)}
+              onClick={() => void send({ type: "CLIP", url }, `Danke! Der Clip „${clip.title}“ wurde eingereicht.`, clip)}
             >
               {busy && <Spinner />} Diesen Clip einreichen
             </button>

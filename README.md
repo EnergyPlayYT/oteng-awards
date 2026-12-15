@@ -10,6 +10,8 @@ Die Twitch-Voting-Plattform mit Admin-Dashboard und cinematischer Live-Preisverl
 | Admin-Login | `/admin/login` | Zugang zum Kontrollzentrum |
 | Admin-Dashboard | `/admin` | Kategorien, Kandidaten, Reveal-Priorität, Voting starten/beenden |
 | Einsendungen prüfen | `/admin/einsendungen` | Vorschläge filtern, ins Voting übernehmen oder ablehnen |
+| Testbereich | `/admin/test` | Einsendung, Voting und Show mit lokalen Testdaten durchspielen (schreibt nie in die Datenbank) |
+| OBS-Testbühne | `/reveal/test?sound=1` | Automatische Testshow mit erfundenen Daten |
 | Reveal-Steuerung | `/admin/reveal` | Enthüllung Schritt für Schritt steuern (mit Live-Vorschau) |
 
 ---
@@ -226,6 +228,7 @@ src/lib/
   results.ts             Ranking & Gleichstände (rein, getestet)
   reveal.ts              Reveal-State-Machine + öffentliche Projektion (rein, getestet)
   submissions.ts         Einsendungen: prüfen, speichern, übernehmen, ablehnen
+  testrun.ts             Testlauf für den Admin-Testbereich (rein, getestet)
   clip-url.ts            Twitch-Clip-Links erkennen
   realtime.ts            SSE-Verteiler
   twitch.ts              OAuth + Helix-API
