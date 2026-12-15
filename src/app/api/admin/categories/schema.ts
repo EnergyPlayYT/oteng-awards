@@ -14,3 +14,6 @@ export const CategoryBody = z.object({
   abbreviation: optional(12),
   description: optional(240),
 });
+
+/** Der Typ wird nur beim Anlegen gesetzt und ist danach unveränderlich. */
+export const NewCategoryBody = CategoryBody.extend({ type: z.enum(["CANDIDATE", "CLIP"]).default("CANDIDATE") });

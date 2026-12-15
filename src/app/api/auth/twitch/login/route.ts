@@ -17,6 +17,14 @@ export async function GET(req: Request) {
     return NextResponse.redirect(`${env.appUrl}/?error=rate`);
   }
 
+  // Rücksprungziel nach dem Login – feste Auswahl, niemals eine frei übergebene Adresse
+  const jar = await cookies();
+  if (url.searchParams.get("next") === "einreichen") {
+    jar.set("oa_next", "einreichen", { httpOnly: true, secure: env.secureCookies, sameSite: "lax", path: "/api/auth/twitch", maxAge: 600 });
+  } else if (!url.searchParams.has("mock")) {
+    jar.delete({ name: "oa_next", path: "/api/auth/twitch" });
+  }
+
   // Entwicklungsmodus ohne Twitch-App (in Produktion technisch ausgeschlossen)
   if (env.twitchMock) {
     const name = url.searchParams.get("mock");
@@ -28,13 +36,14 @@ export async function GET(req: Request) {
       create: p,
     });
     await createUserSession(user.id);
-    return NextResponse.redirect(`${env.appUrl}/`);
+    const target = jar.get("oa_next")?.value === "einreichen" ? "/einreichen" : "/";
+    jar.delete({ name: "oa_next", path: "/api/auth/twitch" });
+    return NextResponse.redirect(`${env.appUrl}${target}`);
   }
 
   if (!env.twitchConfigured) return NextResponse.redirect(`${env.appUrl}/?error=config`);
 
   const state = randomToken(24);
-  const jar = await cookies();
   jar.set("oa_oauth_state", state, {
     httpOnly: true,
     secure: env.secureCookies,

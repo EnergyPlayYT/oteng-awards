@@ -93,6 +93,10 @@ if (ov.event.status === "REVEAL" && ov.reveal?.finale) {
 await step("Event im Status SETUP mit 3 Standardkategorien (Kandidaten geleert)", async () => {
   assert.equal(ov.event.status, "SETUP", "Event ist nicht in der Vorbereitung");
   for (const c of ov.categories) {
+    if (!["MOTY", "COTY", "CLOTY"].includes(c.abbreviation)) {
+      await admin.req(`/api/admin/categories/${c.id}`, { method: "DELETE" });
+      continue;
+    }
     for (const n of c.nominees) await admin.req(`/api/admin/categories/${c.id}/nominees/${n.id}`, { method: "DELETE" });
   }
   ov = (await admin.req("/api/admin/overview")).body;
@@ -172,12 +176,135 @@ await step("Vor dem Start: keine Kandidaten öffentlich, Abstimmen unmöglich", 
   assert.equal(r.status, 409);
 });
 
+// ───────────── Einsendungen und Clip-Kategorien
+const subs = async () => (await admin.req("/api/admin/submissions")).body.submissions;
+const post = (c, json) => c.req("/api/submissions", { method: "POST", json });
+const act = (id, json) => admin.req(`/api/admin/submissions/${id}`, { method: "POST", json });
+const RUN = Date.now().toString(36);
+const slug = (n) => `Clip${n}${RUN}`;
+const fanA = await voter(`fanA_${RUN}`);
+const fanB = await voter(`fanB_${RUN}`);
+
+await step("Einreichungsseite ist öffentlich lesbar, verrät aber keine Kandidaten; Einsenden nur mit Login", async () => {
+  const r = await anon.req("/api/submissions");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.open, true);
+  assert.equal(r.body.categories.length, 3);
+  assert.ok(!JSON.stringify(r.body).includes("alpha"));
+  assert.equal((await post(anon, { type: "CATEGORY", name: "Anonym" })).status, 401);
+  assert.equal((await anon.req("/api/submissions/twitch-search?q=abc")).status, 401);
+  assert.equal((await anon.req("/api/admin/submissions")).status, 401);
+  assert.equal((await fanA.req("/api/admin/submissions")).status, 401, "Zuschauer ist kein Admin");
+});
+
+await step("Kategorie-Vorschlag: speichern, Duplikate ablehnen, Übernahme genau einmal (auch parallel)", async () => {
+  const body = { type: "CATEGORY", name: "Lurker of the Year", abbreviation: "LOTY", description: "Still, aber da.", reason: "Sonst sieht sie keiner." };
+  assert.equal((await post(fanA, body)).status, 201);
+  assert.equal((await post(fanA, { ...body, name: "lurker  of the YEAR" })).status, 409);
+  assert.equal((await post(fanA, { type: "CATEGORY", name: "Mod of the Year" })).status, 409, "gibt es schon");
+  assert.equal((await post(fanA, { type: "CATEGORY", name: "x" })).status, 400);
+  const s = (await subs()).find((x) => x.title === "Lurker of the Year");
+  assert.equal(s.status, "NEW");
+  assert.equal(s.reason, body.reason);
+  assert.equal(s.submitters[0].displayName, `fanA_${RUN}`);
+  const burst = await Promise.all([1, 2, 3, 4].map(() => act(s.id, { action: "accept" })));
+  assert.deepEqual(burst.map((r) => r.status).sort(), [200, 409, 409, 409]);
+  ov = (await admin.req("/api/admin/overview")).body;
+  const created = ov.categories.filter((c) => c.name === "Lurker of the Year");
+  assert.equal(created.length, 1);
+  assert.equal(created[0].description, body.description);
+  assert.equal(created[0].type, "CANDIDATE");
+  assert.equal((await act(s.id, { action: "reject" })).status, 409);
+  assert.equal((await admin.req(`/api/admin/categories/${created[0].id}`, { method: "DELETE" })).status, 200);
+});
+
+await step("Kandidaten-Vorschlag: mehrere Zuschauer, Zähler, keine Doppelten, gemeinsame Übernahme", async () => {
+  const zulu = { type: "CANDIDATE", categoryId: cat.COTY, twitchId: `mock_zulu${RUN}` };
+  assert.equal((await post(fanA, zulu)).status, 201);
+  assert.equal((await post(fanA, zulu)).status, 409);
+  assert.equal((await post(fanB, zulu)).status, 201);
+  assert.equal((await post(fanB, { ...zulu, twitchId: "mock_alpha" })).status, 409, "bereits nominiert");
+  assert.equal((await post(fanB, { ...zulu, categoryId: "gibtsnicht" })).status, 404);
+  let list = (await subs()).filter((x) => x.candidate?.login === `zulu${RUN}`);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].proposals, 2);
+  assert.equal(list[0].submitters.length, 2);
+  assert.equal((await act(list[0].id, { action: "accept" })).status, 200);
+  list = (await subs()).filter((x) => x.candidate?.login === `zulu${RUN}`);
+  assert.deepEqual(list.map((x) => x.status), ["ACCEPTED"]);
+  ov = (await admin.req("/api/admin/overview")).body;
+  const z = ov.categories.find((c) => c.id === cat.COTY).nominees.filter((n) => n.login === `zulu${RUN}`);
+  assert.equal(z.length, 1);
+  await admin.req(`/api/admin/categories/${cat.COTY}/nominees/${z[0].id}`, { method: "DELETE" });
+});
+
+await step("Ablehnen: bleibt nachvollziehbar, kommt nicht ins Voting", async () => {
+  await post(fanA, { type: "CANDIDATE", categoryId: cat.COTY, twitchId: `mock_nope${RUN}` });
+  const s = (await subs()).find((x) => x.candidate?.login === `nope${RUN}`);
+  assert.equal((await act(s.id, { action: "reject" })).status, 200);
+  assert.equal((await act(s.id, { action: "accept" })).status, 409);
+  assert.equal((await subs()).find((x) => x.id === s.id).status, "REJECTED");
+  ov = (await admin.req("/api/admin/overview")).body;
+  assert.ok(!JSON.stringify(ov.categories).includes(`nope${RUN}`));
+});
+
+await step("Clip-Einsendung: nur echte Twitch-Clips, Vorschau, Duplikat über die Clip-ID", async () => {
+  const preview = (url) => fanA.req("/api/submissions/clip-preview", { method: "POST", json: { url } });
+  assert.equal((await preview("https://www.youtube.com/watch?v=abc")).status, 400);
+  assert.equal((await post(fanA, { type: "CLIP", url: "https://clips.twitch.tv.evil.com/X" })).status, 400);
+  assert.equal((await preview("https://clips.twitch.tv/MissingClip")).status, 404);
+  const p = await preview(`https://clips.twitch.tv/${slug("A")}`);
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  for (const k of ["title", "creatorName", "thumbnailUrl", "duration", "twitchClipId"]) assert.ok(p.body.clip[k], k);
+  for (const n of ["A", "B", "C"]) assert.equal((await post(fanA, { type: "CLIP", url: `https://clips.twitch.tv/${slug(n)}` })).status, 201);
+  const dup = await post(fanB, { type: "CLIP", url: `https://www.twitch.tv/oteng77/clip/${slug("A")}?x=1` });
+  assert.equal(dup.status, 409);
+});
+
+await step("Clip-Kategorien: anlegen, Clips übernehmen, hinzufügen, verschieben, entfernen", async () => {
+  const mk = async (name, abbreviation) => (await admin.req("/api/admin/categories", { method: "POST", json: { name, abbreviation, type: "CLIP" } })).body;
+  const main = await mk("Clip of the Year", "CLIP");
+  const other = await mk("Funniest Clip", "FUN");
+  assert.equal(main.type, "CLIP");
+  cat.CLIP = main.id;
+  const open = (await subs()).filter((x) => x.type === "CLIP" && x.status === "NEW" && x.clipUrl.includes(RUN));
+  assert.equal(open.length, 3);
+  assert.equal((await act(open[0].id, { action: "accept" })).status, 400, "Kategorie fehlt");
+  assert.equal((await act(open[0].id, { action: "accept", categoryId: cat.MOTY })).status, 400, "keine Clip-Kategorie");
+  for (const s of open) assert.equal((await act(s.id, { action: "accept", categoryId: main.id })).status, 200);
+  assert.equal((await act(open[0].id, { action: "accept", categoryId: other.id })).status, 409, "keine zweite Übernahme");
+  // Kandidat in Clip-Kategorie und umgekehrt sind ausgeschlossen
+  assert.equal((await admin.req(`/api/admin/categories/${main.id}/nominees`, { method: "POST", json: { twitchId: "mock_x" } })).status, 400);
+  assert.equal((await post(fanA, { type: "CANDIDATE", categoryId: main.id, twitchId: "mock_x" })).status, 400);
+  const add = (id, n) => admin.req(`/api/admin/categories/${id}/clips`, { method: "POST", json: { url: `https://clips.twitch.tv/${slug(n)}` } });
+  assert.equal((await add(main.id, "A")).status, 409, "Clip doppelt");
+  assert.equal((await add(cat.MOTY, "D")).status, 400);
+  const d = await add(main.id, "D");
+  assert.equal(d.status, 201);
+  const move = (from, to) => admin.req(`/api/admin/categories/${from}/clips/${d.body.id}`, { method: "PATCH", json: { targetCategoryId: to } });
+  assert.equal((await move(main.id, cat.MOTY)).status, 400);
+  assert.equal((await move(main.id, other.id)).status, 200);
+  ov = (await admin.req("/api/admin/overview")).body;
+  assert.equal(ov.categories.find((c) => c.id === main.id).clips.length, 3, "fehlgeschlagenes Verschieben verliert nichts");
+  assert.deepEqual(ov.categories.find((c) => c.id === other.id).clips.map((c) => c.id), [d.body.id]);
+  assert.equal((await admin.req(`/api/admin/categories/${other.id}/clips/${d.body.id}`, { method: "DELETE" })).status, 200);
+  // leere Clip-Kategorie verhindert den Start
+  assert.equal((await admin.req("/api/admin/event", { method: "POST", json: { action: "start" } })).status, 400);
+  assert.equal((await admin.req(`/api/admin/categories/${other.id}`, { method: "DELETE" })).status, 200);
+});
+
+// Eine Einsendung bleibt offen, um die Sperre nach dem Start zu prüfen
+await post(fanB, { type: "CANDIDATE", categoryId: cat.COTY, twitchId: "mock_toolate" });
+ov = (await admin.req("/api/admin/overview")).body;
+const clipId = (n) => ov.categories.find((c) => c.id === cat.CLIP).clips.find((c) => c.twitchClipId === slug(n)).id;
+
 await step("Voting starten", async () => {
   const r = await admin.req("/api/admin/event", { method: "POST", json: { action: "start" } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const s = (await anon.req("/api/state")).body;
   assert.equal(s.status, "VOTING");
-  assert.equal(s.voting.length, 3);
+  assert.equal(s.voting.length, 4);
+  assert.equal(s.voting.find((c) => c.id === cat.CLIP).clips.length, 3);
 });
 await step("Nach dem Start ist die Konfiguration serverseitig gesperrt", async () => {
   assert.equal((await admin.req("/api/admin/categories", { method: "POST", json: { name: "Neu nach Start" } })).status, 423);
@@ -187,6 +314,16 @@ await step("Nach dem Start ist die Konfiguration serverseitig gesperrt", async (
   assert.equal((await admin.req(`/api/admin/categories/${cat.MOTY}/nominees`, { method: "POST", json: { twitchId: "mock_zulu" } })).status, 423);
   assert.equal((await admin.req(`/api/admin/categories/${cat.MOTY}/nominees/${nid("MOTY", "alpha")}`, { method: "DELETE" })).status, 423);
   assert.equal((await admin.req("/api/admin/event", { method: "POST", json: { action: "start" } })).status, 409);
+  const clips = `/api/admin/categories/${cat.CLIP}/clips`;
+  assert.equal((await admin.req(clips, { method: "POST", json: { url: `https://clips.twitch.tv/${slug("E")}` } })).status, 423);
+  assert.equal((await admin.req(`${clips}/${clipId("A")}`, { method: "DELETE" })).status, 423);
+  assert.equal((await admin.req(`${clips}/${clipId("A")}`, { method: "PATCH", json: { targetCategoryId: cat.CLIP } })).status, 423);
+  // Einsendungen und Übernahmen sind ebenfalls geschlossen
+  for (const b of [{ type: "CATEGORY", name: "Zu spät" }, { type: "CANDIDATE", categoryId: cat.COTY, twitchId: "mock_y" }, { type: "CLIP", url: `https://clips.twitch.tv/${slug("F")}` }])
+    assert.equal((await post(fanA, b)).status, 423);
+  const open = (await subs()).find((x) => x.status === "NEW");
+  assert.equal((await act(open.id, { action: "accept" })).status, 423);
+  assert.equal((await anon.req("/api/submissions")).body.open, false);
 });
 
 await step("Nicht angemeldete Nutzer können nicht abstimmen", async () => {
@@ -200,9 +337,11 @@ for (let i = 0; i < 11; i++) {
     MOTY: i < 5 ? "alpha" : i < 8 ? "bravo" : "charlie",
     COTY: i < 6 ? "alpha" : "delta",
     CLOTY: i < 4 ? "echo" : i < 8 ? "foxtrot" : i < 10 ? "golf" : "hotel",
+    CLIP: i < 6 ? "A" : i < 9 ? "B" : "C",
   });
 }
-const sel = (p) => Object.fromEntries(Object.entries(p).map(([abbr, login]) => [cat[abbr], nid(abbr, login)]));
+const sel = ({ CLIP: _, ...p }) => Object.fromEntries(Object.entries(p).map(([abbr, login]) => [cat[abbr], nid(abbr, login)]));
+const ballot = (p) => ({ selections: sel(p), clipSelections: { [cat.CLIP]: clipId(p.CLIP) } });
 
 await step("Unvollständige und manipulierte Stimmzettel werden abgelehnt", async () => {
   const v = await voter("cheater");
@@ -212,20 +351,26 @@ await step("Unvollständige und manipulierte Stimmzettel werden abgelehnt", asyn
   assert.equal(r.status, 400, "Kandidat aus fremder Kategorie");
   r = await v.req("/api/vote", { method: "POST", json: { selections: { ...sel(plan[0]), bogus: "x" } } });
   assert.equal(r.status, 400);
+  const bad = async (json, why) => assert.equal((await v.req("/api/vote", { method: "POST", json })).status, 400, why);
+  await bad({ selections: sel(plan[0]) }, "Clip-Stimme fehlt");
+  await bad({ selections: { ...sel(plan[0]), [cat.CLIP]: clipId("A") } }, "Clip als Kandidaten-Stimme");
+  await bad({ selections: sel(plan[0]), clipSelections: { [cat.CLIP]: nid("MOTY", "alpha") } }, "Kandidat als Clip-Stimme");
+  await bad({ selections: { [cat.MOTY]: nid("MOTY", "alpha"), [cat.COTY]: nid("COTY", "alpha") }, clipSelections: { [cat.CLIP]: clipId("A"), [cat.CLOTY]: nid("CLOTY", "echo") } }, "Kategorie unter falscher Stimmart");
+  assert.equal((await v.req("/api/me")).body.hasVoted, false);
 });
 
 await step("11 Nutzer stimmen ab; 8 parallele Doppel-Requests ergeben genau 1 Stimme", async () => {
   const voters = await Promise.all(plan.map((_, i) => voter(`viewer${i}`)));
   // viewer0 feuert 8 identische Requests gleichzeitig
-  const burst = await Promise.all(Array.from({ length: 8 }, () => voters[0].req("/api/vote", { method: "POST", json: { selections: sel(plan[0]) } })));
+  const burst = await Promise.all(Array.from({ length: 8 }, () => voters[0].req("/api/vote", { method: "POST", json: ballot(plan[0]) })));
   const ok = burst.filter((r) => r.status === 200).length;
   assert.equal(ok, 1, `Erfolgreiche Requests: ${ok} (${burst.map((r) => r.status)})`);
   assert.ok(burst.filter((r) => r.status !== 200).every((r) => r.status === 409 || r.status === 429));
-  const rest = await Promise.all(voters.slice(1).map((v, i) => v.req("/api/vote", { method: "POST", json: { selections: sel(plan[i + 1]) } })));
+  const rest = await Promise.all(voters.slice(1).map((v, i) => v.req("/api/vote", { method: "POST", json: ballot(plan[i + 1]) })));
   assert.ok(rest.every((r) => r.status === 200), rest.map((r) => JSON.stringify(r.body)).join());
   const me = (await voters[3].req("/api/me")).body;
   assert.equal(me.hasVoted, true);
-  const again = await voters[3].req("/api/vote", { method: "POST", json: { selections: sel(plan[0]) } });
+  const again = await voters[3].req("/api/vote", { method: "POST", json: ballot(plan[0]) });
   assert.equal(again.status, 409);
   assert.equal(again.body.code, "ALREADY_VOTED");
 });
@@ -235,12 +380,13 @@ await step("Öffentlicher Zustand verrät keine Stimmenzahlen", async () => {
   assert.ok(!JSON.stringify(s).includes('"votes"'));
   ov = (await admin.req("/api/admin/overview")).body;
   assert.equal(ov.stats.ballots, 11);
+  assert.equal(ov.liveCounts[`${cat.CLIP}:${clipId("A")}`], 6);
 });
 
 await step("Voting beenden – danach keine Stimmen mehr möglich", async () => {
   assert.equal((await admin.req("/api/admin/event", { method: "POST", json: { action: "end" } })).status, 200);
   const late = await voter("latecomer");
-  const r = await late.req("/api/vote", { method: "POST", json: { selections: sel(plan[0]) } });
+  const r = await late.req("/api/vote", { method: "POST", json: ballot(plan[0]) });
   assert.equal(r.status, 409);
   const s = (await anon.req("/api/state")).body;
   assert.equal(s.status, "CLOSED");
@@ -277,8 +423,34 @@ await step("SSE-Stream liefert den Live-Zustand", async () => {
 const reveal = (action, expected) => admin.req("/api/admin/reveal", { method: "POST", json: { action, expected } });
 const pub = async () => (await anon.req("/api/state")).body.reveal;
 
-await step("Reihenfolge: Clipper → Chatter → Mod; Plätze vom letzten zum ersten", async () => {
+const stage = (json) => admin.req("/api/admin/reveal", { method: "POST", json });
+await step("Clip-Kategorie: gleiche Reveal-Mechanik, nur enthüllte Clips öffentlich und abspielbar", async () => {
   assert.equal((await reveal("start")).status, 200);
+  let p = await pub();
+  assert.equal(p.category.type, "CLIP");
+  assert.equal(p.category.name, "Clip of the Year");
+  assert.ok(!JSON.stringify(p).includes(RUN), "noch kein Clip sichtbar");
+  const order = [];
+  for (const n of ["C", "B", "A"]) {
+    assert.equal((await stage({ action: "playClip", clipId: clipId(n) })).status, 409, "vor der Enthüllung nicht abspielbar");
+    assert.equal((await reveal("next")).status, 200);
+    p = await pub();
+    const g = p.category.revealed.at(-1);
+    order.push([g.place, g.votes, g.clips[0].twitchClipId]);
+    if (n !== "A") assert.ok(!JSON.stringify(p).includes(slug("A")), "Gewinner-Clip bleibt geheim");
+  }
+  assert.deepEqual(order, [[3, 2, slug("C")], [2, 3, slug("B")], [1, 6, slug("A")]]);
+  assert.equal((await stage({ action: "playClip", clipId: clipId("A") })).status, 200);
+  assert.equal((await pub()).playingClip.twitchClipId, slug("A"));
+  assert.equal((await stage({ action: "stopClip" })).status, 200);
+  assert.equal((await pub()).playingClip, null);
+  await stage({ action: "playClip", clipId: clipId("B") });
+  assert.equal((await anon.req("/api/admin/reveal", { method: "POST", json: { action: "stopClip" } })).status, 401);
+  assert.equal((await reveal("nextCategory")).status, 200);
+  assert.equal((await pub()).playingClip, null, "nächster Schritt beendet den Clip");
+});
+
+await step("Reihenfolge: Clipper → Chatter → Mod; Plätze vom letzten zum ersten", async () => {
   let p = await pub();
   assert.equal(p.category.name, "Clipper of the Year");
   assert.equal(p.category.revealed.length, 0);
@@ -286,7 +458,7 @@ await step("Reihenfolge: Clipper → Chatter → Mod; Plätze vom letzten zum er
   // Kategorie nicht überspringbar
   assert.equal((await reveal("nextCategory")).status, 409);
   // veralteter Stand wird abgelehnt (Doppelklick-Schutz)
-  assert.equal((await reveal("next", { categoryIndex: 0, revealedCount: 5, finale: false })).status, 409);
+  assert.equal((await reveal("next", { categoryIndex: 1, revealedCount: 5, finale: false })).status, 409);
 
   const seen = [];
   for (let i = 0; i < 3; i++) {
@@ -303,7 +475,7 @@ await step("Reihenfolge: Clipper → Chatter → Mod; Plätze vom letzten zum er
   assert.equal((await reveal("nextCategory")).status, 200);
   p = await pub();
   assert.equal(p.category.name, "Chatter of the Year");
-  assert.equal(p.winners.length, 1);
+  assert.equal(p.winners.length, 2);
   await reveal("next");
   await reveal("next");
   p = await pub();
@@ -338,7 +510,7 @@ await step("Gewinner-Enthüllung und Abschluss", async () => {
   assert.equal((await reveal("nextCategory")).status, 200);
   p = await pub();
   assert.equal(p.finale, true);
-  assert.deepEqual(p.winners.map((x) => x.categoryName), ["Clipper of the Year", "Chatter of the Year", "Mod of the Year"]);
+  assert.deepEqual(p.winners.map((x) => x.categoryName), ["Clip of the Year", "Clipper of the Year", "Chatter of the Year", "Mod of the Year"]);
 });
 
 await step("Admin-Abmeldung beendet die Session", async () => {

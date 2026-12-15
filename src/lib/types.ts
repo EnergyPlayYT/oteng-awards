@@ -10,13 +10,30 @@ export type NomineeInfo = {
   avatarUrl: string;
 };
 
+export type CategoryType = "CANDIDATE" | "CLIP";
+
+export type ClipInfo = {
+  id: string;
+  twitchClipId: string;
+  url: string;
+  title: string;
+  creatorName: string;
+  broadcasterName: string;
+  thumbnailUrl: string;
+  duration: number | null;
+};
+
 export type ConfigCategory = {
   id: string;
+  /** Fehlt nur in Daten aus der Zeit vor den Clip-Kategorien → Kandidaten-Kategorie. */
+  type?: CategoryType;
   name: string;
   abbreviation: string | null;
   description: string | null;
   priority: number;
   nominees: NomineeInfo[];
+  /** Nur bei Clip-Kategorien befüllt. */
+  clips?: ClipInfo[];
 };
 
 /** Beim Votingstart eingefrorene Konfiguration (sortiert nach Priorität, 1 = wichtigste). */
@@ -27,10 +44,13 @@ export type PlacementGroup = {
   place: number;
   votes: number;
   nominees: NomineeInfo[];
+  /** Gesetzt bei Clip-Kategorien; nominees ist dann leer. */
+  clips?: ClipInfo[];
 };
 
 export type CategoryResult = {
   id: string;
+  type?: CategoryType;
   name: string;
   abbreviation: string | null;
   description: string | null;
@@ -61,6 +81,7 @@ export type PublicReveal = {
   categoryCount: number;
   category: null | {
     id: string;
+    type: CategoryType;
     name: string;
     abbreviation: string | null;
     description: string | null;
@@ -70,6 +91,8 @@ export type PublicReveal = {
     /** Nur bereits enthüllte Platzierungen, in Enthüllungsreihenfolge. */
     revealed: PlacementGroup[];
   };
+  /** Clip, der gerade auf der Bühne läuft (vom Admin gestartet). */
+  playingClip: ClipInfo | null;
   /** Gewinner aller vollständig enthüllten Kategorien. */
   winners: { categoryId: string; categoryName: string; abbreviation: string | null; group: PlacementGroup }[];
 };

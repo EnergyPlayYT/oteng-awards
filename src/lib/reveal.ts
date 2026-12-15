@@ -1,5 +1,5 @@
 // Reveal-State-Machine – rein und deterministisch, damit sie getestet werden kann.
-import type { EventResults, PublicReveal, RevealPosition } from "./types";
+import type { ClipInfo, EventResults, PublicReveal, RevealPosition } from "./types";
 
 export type RevealAction = "start" | "next" | "nextCategory" | "back" | "pause" | "resume";
 
@@ -62,7 +62,10 @@ export function applyRevealAction(pos: RevealPosition, action: RevealAction, res
  * Projektion für die öffentliche Bühne. Enthält AUSSCHLIESSLICH bereits enthüllte
  * Informationen – nicht enthüllte Platzierungen und Stimmen verlassen nie den Server.
  */
-export function publicReveal(pos: RevealPosition, results: EventResults): PublicReveal {
+export function publicReveal(
+  pos: RevealPosition & { playingClipId?: string | null },
+  results: EventResults,
+): PublicReveal {
   const cats = results.categories;
   const winners: PublicReveal["winners"] = [];
   cats.forEach((c, i) => {
@@ -83,6 +86,7 @@ export function publicReveal(pos: RevealPosition, results: EventResults): Public
     category: current
       ? {
           id: current.id,
+          type: current.type ?? "CANDIDATE",
           name: current.name,
           abbreviation: current.abbreviation,
           description: current.description,
@@ -92,6 +96,14 @@ export function publicReveal(pos: RevealPosition, results: EventResults): Public
           revealed: current.groups.slice(0, pos.revealedCount),
         }
       : null,
+    playingClip: pos.playingClipId ? findRevealedClip(pos, results, pos.playingClipId) : null,
     winners,
   };
+}
+
+/** Liefert den Clip nur, wenn er in der aktuellen Kategorie bereits enthüllt ist. */
+export function findRevealedClip(pos: RevealPosition, results: EventResults, clipId: string): ClipInfo | null {
+  if (pos.finale || pos.categoryIndex < 0) return null;
+  const groups = results.categories[pos.categoryIndex]?.groups.slice(0, pos.revealedCount) ?? [];
+  return groups.flatMap((g) => g.clips ?? []).find((c) => c.id === clipId) ?? null;
 }

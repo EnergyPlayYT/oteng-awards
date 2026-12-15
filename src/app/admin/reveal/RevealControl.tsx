@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { WordmarkInline } from "@/components/Wordmark";
 import { api, ApiError, Avatar, ConfirmModal, ErrorNote, Spinner } from "@/components/ui";
-import { placeTone } from "@/lib/results";
+import { ClipPlayerModal, ClipThumb } from "@/components/clips";
+import { groupSize, placeTone } from "@/lib/results";
+import type { ClipInfo } from "@/lib/types";
 import { StatusPill, useAdminOverview, useToast } from "../shared";
 
 type Action = "start" | "next" | "nextCategory" | "back" | "pause" | "resume";
@@ -16,6 +18,7 @@ export default function RevealControl() {
   const [cooldown, setCooldown] = useState(false);
   const [spoiler, setSpoiler] = useState(false);
   const [enterOpen, setEnterOpen] = useState(false);
+  const [localClip, setLocalClip] = useState<ClipInfo | null>(null);
 
   const reveal = data?.reveal;
   const results = data?.results;
@@ -24,6 +27,7 @@ export default function RevealControl() {
   const total = cat?.groups.length ?? 0;
   const complete = Boolean(cat && reveal && reveal.revealedCount >= total);
   const nextGroup = cat && reveal && !complete ? cat.groups[reveal.revealedCount] : null;
+  const revealedClips = cat && reveal ? cat.groups.slice(0, reveal.revealedCount).reverse().flatMap((g) => (g.clips ?? []).map((clip) => ({ clip, place: g.place }))) : [];
   const isLastCat = reveal ? reveal.categoryIndex === cats.length - 1 : false;
 
   const act = useCallback(
@@ -42,7 +46,8 @@ export default function RevealControl() {
         if (action === "next" || action === "nextCategory" || action === "start") {
           setCooldown(true);
           const winnerNext = action === "next" && nextGroup?.place === 1;
-          setTimeout(() => setCooldown(false), winnerNext ? 9000 : 4500);
+          const clipNext = action === "next" && Boolean(nextGroup?.clips?.length);
+          setTimeout(() => setCooldown(false), winnerNext ? (clipNext ? 10000 : 9000) : clipNext ? 5800 : 4500);
         }
       } catch (e) {
         if (!(e instanceof ApiError && e.code === "STALE")) toast.err(e);
@@ -53,6 +58,20 @@ export default function RevealControl() {
     },
     [reveal, busy, refresh, toast, nextGroup],
   );
+
+  /** Startet bzw. beendet einen enthüllten Clip auf der öffentlichen Bühne. */
+  const stageClip = async (clipId: string | null) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api("/api/admin/reveal", { method: "POST", json: clipId ? { action: "playClip", clipId } : { action: "stopClip" } });
+    } catch (e) {
+      toast.err(e);
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
 
   // Primäre Aktion je nach Zustand
   let primary: { label: string; action: Action; hint: string } | null = null;
@@ -66,7 +85,7 @@ export default function RevealControl() {
         hint:
           nextGroup?.place === 1
             ? "Startet die große Gewinner-Sequenz."
-            : `Enthüllt Platz ${nextGroup?.place}${nextGroup && nextGroup.nominees.length > 1 ? " (geteilt)" : ""}.`,
+            : `Enthüllt Platz ${nextGroup?.place}${nextGroup && groupSize(nextGroup) > 1 ? " (geteilt)" : ""}.`,
       };
     else
       primary = {
@@ -144,7 +163,7 @@ export default function RevealControl() {
                 </a>
               </div>
               <div className="overflow-hidden rounded-2xl border border-[var(--hairline)] bg-black shadow-2xl" style={{ aspectRatio: "16 / 9" }}>
-                <iframe src="/reveal" title="Bühnen-Vorschau" className="h-full w-full" />
+                <iframe src="/reveal?preview=1" allow="autoplay; fullscreen" title="Bühnen-Vorschau" className="h-full w-full" />
               </div>
               <p className="text-xs leading-relaxed text-stone-500">
                 Diese Vorschau zeigt exakt das, was Zuschauer und OBS sehen. Das Kontrollpanel selbst ist nie Teil der
@@ -215,6 +234,38 @@ export default function RevealControl() {
                 </div>
               </div>
 
+              {/* Enthüllte Clips auf der Bühne abspielen */}
+              {revealedClips.length > 0 && (
+                <div className="panel p-5 sm:p-6">
+                  <p className="eyebrow relative">Clip auf der Bühne</p>
+                  <p className="relative mt-2 text-xs leading-relaxed text-stone-500">
+                    Spielt einen bereits enthüllten Clip groß auf /reveal ab. Die Vorschau links ist stumm und zeigt oft nur das
+                    Standbild, auf der Bühne läuft er. Die nächste Enthüllung beendet ihn automatisch.
+                  </p>
+                  <ul className="relative mt-4 space-y-2">
+                    {revealedClips.map(({ clip, place }) => {
+                      const on = reveal?.playingClipId === clip.id;
+                      return (
+                        <li key={clip.id} className={`flex items-center gap-3 rounded-xl border p-2 ${on ? "border-[var(--color-gold)]" : "border-white/5"}`}>
+                          <ClipThumb clip={{ ...clip, duration: null }} className="w-20 shrink-0 !rounded-lg" />
+                          <span className="min-w-0 flex-1">
+                            <span className={`block text-xs font-bold ${toneClass(place)}`}>{place}. Platz</span>
+                            <span className="block truncate text-sm text-stone-200">{clip.title}</span>
+                          </span>
+                          <button
+                            className={`btn ${on ? "btn-danger" : "btn-ghost"} !min-h-9 !px-3 !text-[0.6rem]`}
+                            disabled={busy || cooldown || reveal?.paused}
+                            onClick={() => stageClip(on ? null : clip.id)}
+                          >
+                            {on ? "■ Beenden" : "▶ Abspielen"}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
               {/* Spoiler: was als Nächstes kommt (nur auf dem Admin-Gerät) */}
               <div className="panel p-5 sm:p-6">
                 <div className="flex items-center justify-between">
@@ -227,10 +278,20 @@ export default function RevealControl() {
                   <div className="mt-4">
                     <div className={`text-sm font-bold tracking-[0.15em] ${toneClass(nextGroup.place)}`}>
                       {nextGroup.place === 1 ? "GEWINNER" : `${nextGroup.place}. PLATZ`}
-                      {nextGroup.nominees.length > 1 && " (geteilt)"}
+                      {groupSize(nextGroup) > 1 && " (geteilt)"}
                     </div>
                     {spoiler ? (
                       <div className="mt-3 space-y-2">
+                        {nextGroup.clips?.map((c) => (
+                          <div key={c.id} className="flex items-center gap-3">
+                            <ClipThumb clip={{ ...c, duration: null }} className="w-20 shrink-0 !rounded-lg" />
+                            <button className="min-w-0 flex-1 text-left" onClick={() => setLocalClip(c)} title="Nur hier ansehen">
+                              <span className="block truncate font-semibold text-stone-100">{c.title}</span>
+                              <span className="block truncate text-xs text-stone-500">von {c.creatorName} · ▶ nur hier ansehen</span>
+                            </button>
+                            <span className="text-sm whitespace-nowrap text-stone-400">{nextGroup.votes} Stimmen</span>
+                          </div>
+                        ))}
                         {nextGroup.nominees.map((n) => (
                           <div key={n.id} className="flex items-center gap-3">
                             <Avatar src={n.avatarUrl} alt="" size={36} />
@@ -302,6 +363,7 @@ export default function RevealControl() {
       >
         <p>Die öffentliche Bühne wechselt in den Präsentationsmodus und zeigt den Eröffnungsbildschirm.</p>
       </ConfirmModal>
+      <ClipPlayerModal clip={localClip} onClose={() => setLocalClip(null)} />
       {toast.node}
     </>
   );

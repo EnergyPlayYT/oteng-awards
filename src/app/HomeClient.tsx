@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { Wordmark, WordmarkInline } from "@/components/Wordmark";
 import { api, ApiError, Avatar, ConfirmModal, ErrorNote, GoldTwitchLogo, Spinner, TwitchGlyph } from "@/components/ui";
+import { ClipPlayerModal, ClipThumb } from "@/components/clips";
+import { isClipCategory } from "@/lib/results";
 import { useLiveState } from "@/components/useLiveState";
-import type { PublicState, PublicVotingCategory } from "@/lib/types";
+import type { ClipInfo, PublicState, PublicVotingCategory } from "@/lib/types";
 
 type Me = {
   user: { twitchId: string; login: string; displayName: string; avatarUrl: string } | null;
@@ -124,7 +126,15 @@ function Waiting({ me, loginError }: { me: Me; loginError: string | null }) {
         Die Nominierungen werden gerade vorbereitet. Diese Seite aktualisiert sich automatisch, sobald die
         Abstimmung eröffnet wird.
       </p>
-      <div className="animate-fade-up delay-5 mt-10 flex flex-col items-center gap-4">
+      <div className="animate-fade-up delay-5 mt-10 flex flex-col items-center gap-6">
+        <div className="flex flex-col items-center gap-3">
+          <a href="/einreichen" className="btn btn-gold !min-h-14 !px-7 !whitespace-normal">
+            <span aria-hidden>✦</span> Nominierungen &amp; Clips einreichen
+          </a>
+          <span className="max-w-xs text-xs leading-relaxed text-stone-500">
+            Schlag Kategorien, Kandidaten und Twitch-Clips vor, solange das Voting noch nicht gestartet ist.
+          </span>
+        </div>
         {me.user ? (
           <div className="flex items-center gap-3 rounded-full border border-[var(--hairline)] bg-black/40 py-1.5 pl-1.5 pr-5">
             <Avatar src={me.user.avatarUrl} alt="" size={36} />
@@ -269,20 +279,26 @@ function Voting({
     const out: Record<string, string> = {};
     for (const c of categories) {
       const pick = selected[c.id];
-      if (pick && c.nominees.some((n) => n.id === pick)) out[c.id] = pick;
+      const entries = isClipCategory(c) ? (c.clips ?? []) : c.nominees;
+      if (pick && entries.some((n) => n.id === pick)) out[c.id] = pick;
     }
     return out;
   }, [categories, selected]);
   const done = Object.keys(valid).length;
   const complete = categories.length > 0 && done === categories.length;
 
-  const choose = (categoryId: string, nomineeId: string) => setSelected((s) => ({ ...s, [categoryId]: nomineeId }));
+  const hasClips = categories.some(isClipCategory);
+
+  const choose = (categoryId: string, entryId: string) => setSelected((s) => ({ ...s, [categoryId]: entryId }));
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/vote", { method: "POST", json: { selections: valid } });
+      // Personen- und Clip-Stimmen getrennt übertragen
+      const pick = (clip: boolean) =>
+        Object.fromEntries(categories.filter((c) => isClipCategory(c) === clip && valid[c.id]).map((c) => [c.id, valid[c.id]]));
+      await api("/api/vote", { method: "POST", json: { selections: pick(false), clipSelections: pick(true) } });
       try {
         localStorage.removeItem(storageKey);
       } catch {}
@@ -319,7 +335,7 @@ function Voting({
           Willkommen, <span className="gold-text font-semibold italic">{user.displayName}</span>
         </h1>
         <p className="animate-fade-up delay-2 mx-auto mt-5 max-w-xl text-[0.95rem] leading-relaxed text-stone-400">
-          Wähle in jeder Kategorie genau eine Person. Du kannst deine Auswahl bis zum Absenden beliebig ändern.
+          Wähle in jeder Kategorie genau {hasClips ? "eine Person bzw. einen Clip" : "eine Person"}. Du kannst deine Auswahl bis zum Absenden beliebig ändern.
         </p>
         <div className="animate-fade-up delay-3 mx-auto mt-6 inline-flex items-center gap-2 rounded-full border border-[var(--hairline)] bg-black/40 px-4 py-2 text-xs text-[var(--color-gold-light)]">
           <span aria-hidden>⚜</span> Pro Twitch-Account ist nur <strong>eine</strong> Abstimmung möglich.
@@ -385,12 +401,19 @@ function Voting({
         <ul className="mt-5 space-y-2.5">
           {categories.map((c) => {
             const n = c.nominees.find((x) => x.id === valid[c.id]);
+            const clip = isClipCategory(c) ? c.clips?.find((x) => x.id === valid[c.id]) : undefined;
             return (
               <li key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-black/30 px-3 py-2">
                 <span className="text-xs tracking-[0.15em] text-stone-400 uppercase">{c.abbreviation || c.name}</span>
                 {n && (
                   <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-gold-light)]">
                     <Avatar src={n.avatarUrl} alt="" size={26} /> {n.displayName}
+                  </span>
+                )}
+                {clip && (
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--color-gold-light)]">
+                    <ClipThumb clip={{ ...clip, duration: null }} className="w-12 shrink-0 !rounded-md" />
+                    <span className="truncate">{clip.title}</span>
                   </span>
                 )}
               </li>
@@ -413,8 +436,9 @@ function CategorySection({
   total: number;
   category: PublicVotingCategory;
   selectedId?: string;
-  onSelect: (nomineeId: string) => void;
+  onSelect: (entryId: string) => void;
 }) {
+  const clips = isClipCategory(category);
   return (
     <section aria-labelledby={`cat-${category.id}`}>
       <div className="text-center">
@@ -430,6 +454,9 @@ function CategorySection({
         )}
         <div className="hairline mx-auto mt-8 max-w-xs" />
       </div>
+      {clips ? (
+        <ClipChoices category={category} selectedId={selectedId} onSelect={onSelect} />
+      ) : (
       <div
         role="radiogroup"
         aria-labelledby={`cat-${category.id}`}
@@ -466,6 +493,62 @@ function CategorySection({
           );
         })}
       </div>
+      )}
     </section>
+  );
+}
+
+/** Clip-Karten: Klick auf die Karte wählt aus, der Play-Button öffnet den Twitch-Player. */
+function ClipChoices({
+  category,
+  selectedId,
+  onSelect,
+}: {
+  category: PublicVotingCategory;
+  selectedId?: string;
+  onSelect: (clipId: string) => void;
+}) {
+  const [playing, setPlaying] = useState<ClipInfo | null>(null);
+  return (
+    <>
+      <div
+        role="radiogroup"
+        aria-labelledby={`cat-${category.id}`}
+        className="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+      >
+        {(category.clips ?? []).map((c) => {
+          const sel = selectedId === c.id;
+          return (
+            <div key={c.id} className="nominee-card clip-card" data-selected={sel} data-dimmed={Boolean(selectedId) && !sel}>
+              <button
+                role="radio"
+                aria-checked={sel}
+                aria-label={`${c.title}, Clip von ${c.creatorName}`}
+                className="clip-select"
+                onClick={() => onSelect(c.id)}
+              />
+              <ClipThumb clip={c} onPlay={() => setPlaying(c)} />
+              {sel && (
+                <span className="check-badge" aria-hidden>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              )}
+              <div className="flex w-full flex-1 flex-col px-2 pb-1 text-left">
+                <span className="line-clamp-2 text-base font-bold text-stone-100">{c.title}</span>
+                <span className="mt-1 truncate text-xs text-stone-400">
+                  Clip von <span className="text-[var(--color-gold-light)]">{c.creatorName}</span>
+                </span>
+                <span className="mt-auto pt-3 text-[0.7rem] tracking-[0.18em] text-stone-500 uppercase">
+                  {sel ? <span className="text-[var(--color-gold-light)]">Ausgewählt</span> : "Auswählen"}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <ClipPlayerModal clip={playing} onClose={() => setPlaying(null)} />
+    </>
   );
 }

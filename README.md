@@ -5,9 +5,11 @@ Die Twitch-Voting-Plattform mit Admin-Dashboard und cinematischer Live-Preisverl
 | Ansicht | URL | Zweck |
 |---|---|---|
 | User-Ansicht | `/` | Warten, Twitch-Login, Voting, Dankesbildschirm |
+| Einsendungen | `/einreichen` | Zuschauer schlagen vor Votingstart Kategorien, Kandidaten und Twitch-Clips vor |
 | Bühne (OBS) | `/reveal` | Öffentliche Präsentation, 1920 × 1080, ohne Steuerelemente |
 | Admin-Login | `/admin/login` | Zugang zum Kontrollzentrum |
 | Admin-Dashboard | `/admin` | Kategorien, Kandidaten, Reveal-Priorität, Voting starten/beenden |
+| Einsendungen prüfen | `/admin/einsendungen` | Vorschläge filtern, ins Voting übernehmen oder ablehnen |
 | Reveal-Steuerung | `/admin/reveal` | Enthüllung Schritt für Schritt steuern (mit Live-Vorschau) |
 
 ---
@@ -29,6 +31,9 @@ Die Twitch-Voting-Plattform mit Admin-Dashboard und cinematischer Live-Preisverl
 |---|---|
 | Ein Twitch-Account stimmt genau einmal pro Event ab | Unique-Index `Ballot(eventId, voterTwitchId)` + Transaktion |
 | Eine Stimme pro Kategorie | Unique-Index `Vote(eventId, voterTwitchId, categoryId)` |
+| Eine Clip-Stimme pro Clip-Kategorie | Unique-Index `ClipVote(eventId, voterTwitchId, categoryId)`, getrennt von Kandidatenstimmen |
+| Einsendungen nur vor dem Start, jede nur einmal übernommen | Row-Lock auf dem Event + Status der Einsendung |
+| Keine doppelten Clips | Eindeutige Twitch-Clip-ID, Angaben kommen immer direkt von Twitch |
 | Alle Stimmen werden atomar gespeichert | Ballot + alle Votes in einer DB-Transaktion |
 | Kein Rennen zwischen „Voting beenden“ und eingehenden Stimmen | Row-Lock auf dem Event (`FOR UPDATE` / `FOR SHARE`) |
 | Keine Änderungen nach Votingstart | Jede Konfigurationsänderung prüft den Status unter Row-Lock → HTTP 423 |
@@ -114,14 +119,16 @@ Mit `TWITCH_MOCK="true"` in `.env` simuliert die App Login und Kandidatensuche (
 
 ## 4. Ablauf einer Verleihung
 
-1. **Vorbereitung** (`/admin`): Kategorien anlegen/bearbeiten, Kandidaten über das **+** suchen und hinzufügen, unter **Reveal Priority** die Reihenfolge festlegen (oben = wichtigste Kategorie = großes Finale).
-2. **Voting starten:** Übersicht prüfen und bestätigen. Ab jetzt ist alles eingefroren; Zuschauer sehen die Abstimmung live, ohne neu zu laden.
-3. **Voting beenden:** Ergebnisse werden endgültig berechnet, bleiben aber geheim. Zuschauer sehen „Voting beendet“.
-4. **Reveal-Modus starten** → `/admin/reveal` öffnen (am besten auf einem zweiten Gerät/Monitor).
-5. Steuerung: **Reveal starten** → pro Kategorie **Nächste Enthüllung** (letzter Platz zuerst, Gewinner zuletzt mit eigener Sequenz) → **Nächste Kategorie** (erst möglich, wenn alles enthüllt ist) → **Abschluss zeigen**.
+1. **Einsendungen** (`/admin/einsendungen`): Vorschläge der Zuschauer übernehmen oder ablehnen. Mit dem Votingstart schließt das Formular.
+2. **Vorbereitung** (`/admin`): Kategorien anlegen (Typ *Kandidaten* oder *Clips*) und bearbeiten, Clips per Link hinzufügen, Kandidaten über das **+** suchen und hinzufügen, unter **Reveal Priority** die Reihenfolge festlegen (oben = wichtigste Kategorie = großes Finale).
+3. **Voting starten:** Übersicht prüfen und bestätigen. Ab jetzt ist alles eingefroren; Zuschauer sehen die Abstimmung live, ohne neu zu laden.
+4. **Voting beenden:** Ergebnisse werden endgültig berechnet, bleiben aber geheim. Zuschauer sehen „Voting beendet“.
+5. **Reveal-Modus starten** → `/admin/reveal` öffnen (am besten auf einem zweiten Gerät/Monitor).
+6. Steuerung: **Reveal starten** → pro Kategorie **Nächste Enthüllung** (letzter Platz zuerst, Gewinner zuletzt mit eigener Sequenz) → **Nächste Kategorie** (erst möglich, wenn alles enthüllt ist) → **Abschluss zeigen**.
+   - Bereits enthüllte Clips lassen sich über **Clip auf der Bühne** groß abspielen.
    - Tastatur: `Leertaste`/`→` weiter, `←` zurück, `P` Pause.
    - Der Fortschritt liegt in der Datenbank: Browser-Neustart oder Reload verliert nichts.
-6. Danach kann über **Neues Event** die nächste Ausgabe vorbereitet werden (Kategorien und Kandidaten werden übernommen, das alte Event bleibt archiviert).
+7. Danach kann über **Neues Event** die nächste Ausgabe vorbereitet werden (Kategorien und Kandidaten werden übernommen, das alte Event bleibt archiviert).
 
 Die Ergebnisse sind im Dashboard hinter „Anzeigen“ verborgen (Spoilerschutz, falls du deinen Bildschirm streamst).
 
@@ -210,18 +217,22 @@ Der E2E-Lauf prüft u. a.: Admin-Login, geschützte Endpunkte, CSRF-Schutz, Kate
 ```
 prisma/
   schema.prisma          Datenmodell (User, Admin, Session, VotingEvent, Category,
-                         Nominee, CategoryNominee, Ballot, Vote, RevealState)
+                         Nominee, CategoryNominee, Clip, CategoryClip, Submission,
+                         Ballot, Vote, ClipVote, RevealState)
   migrations/            SQL-Migrationen
   seed.ts                Admin + erstes Event
 src/lib/
   event.ts               Geschäftslogik & Transaktionen (Locks, Voting, Reveal)
   results.ts             Ranking & Gleichstände (rein, getestet)
   reveal.ts              Reveal-State-Machine + öffentliche Projektion (rein, getestet)
+  submissions.ts         Einsendungen: prüfen, speichern, übernehmen, ablehnen
+  clip-url.ts            Twitch-Clip-Links erkennen
   realtime.ts            SSE-Verteiler
   twitch.ts              OAuth + Helix-API
   session.ts, http.ts    Sessions, Fehlerbehandlung, CSRF, Rate-Limit
 src/app/
   page.tsx, HomeClient   User-Ansicht
+  einreichen/            Einsende-Formular
   reveal/                Bühne (OBS)
   admin/                 Login, Dashboard, Reveal-Steuerung
   api/                   alle Endpunkte

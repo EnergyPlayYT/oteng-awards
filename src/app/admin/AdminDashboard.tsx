@@ -1,15 +1,16 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Backdrop } from "@/components/Backdrop";
 import { WordmarkInline } from "@/components/Wordmark";
 import { api, Avatar, ConfirmModal, ErrorNote, Modal, Spinner } from "@/components/ui";
-import type { ConfigCategory, NomineeInfo } from "@/lib/types";
-import { placeTone, revealOrder } from "@/lib/results";
+import { TypeBadge } from "@/components/clips";
+import { TwitchUserPicker, type TwitchResult } from "@/components/TwitchUserPicker";
+import type { CategoryType, ConfigCategory, NomineeInfo } from "@/lib/types";
+import { entryCount, groupSize, isClipCategory, placeTone, revealOrder } from "@/lib/results";
+import { CategoryClips } from "./CategoryClips";
 import { StatusPill, useAdminOverview, useToast } from "./shared";
 import type { AdminOverviewDTO } from "./types";
-
-type TwitchResult = { twitchId: string; login: string; displayName: string; avatarUrl: string };
 
 export default function AdminDashboard({ adminName }: { adminName: string }) {
   const router = useRouter();
@@ -60,6 +61,14 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
             <span className="eyebrow hidden sm:inline">Admin Panel</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <a href="/admin/einsendungen" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">
+              Einsendungen
+              {data.stats.openSubmissions > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--color-gold)] px-1.5 text-[0.65rem] tracking-normal text-black tabular-nums" aria-label={`${data.stats.openSubmissions} neu`}>
+                  {data.stats.openSubmissions}
+                </span>
+              )}
+            </a>
             <a href="/admin/leitfaden" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Leitfaden ↗</a>
             <a href="/" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">User-Ansicht ↗</a>
             <a href="/reveal" target="_blank" className="btn btn-ghost !min-h-10 !px-4 !text-[0.68rem]">Bühne /reveal ↗</a>
@@ -81,7 +90,7 @@ export default function AdminDashboard({ adminName }: { adminName: string }) {
           </div>
           <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Stat label="Kategorien" value={data.stats.categories} />
-            <Stat label="Kandidaten" value={data.stats.nominees} hint={`${data.stats.nominations} Nominierungen`} />
+            <Stat label="Kandidaten" value={data.stats.nominees} hint={`${data.stats.nominations} Nominierungen${data.stats.clips ? ` · ${data.stats.clips} Clips` : ""}`} />
             <Stat label="Abgegebene Votes" value={data.stats.ballots} live={data.event.status === "VOTING"} />
             <Stat label="Registrierte Nutzer" value={data.stats.users} />
           </div>
@@ -136,7 +145,7 @@ function EventControl({ data, run }: { data: AdminOverviewDTO; run: Run }) {
   const ordered = data.categories; // priority asc
   const problems = [
     ...(ordered.length === 0 ? ["Es gibt noch keine Kategorie."] : []),
-    ...ordered.filter((c) => c.nominees.length === 0).map((c) => `„${c.name}“ hat keine Kandidaten.`),
+    ...ordered.filter((c) => entryCount(c) === 0).map((c) => `„${c.name}“ hat keine ${isClipCategory(c) ? "Clips" : "Kandidaten"}.`),
   ];
 
   return (
@@ -145,7 +154,7 @@ function EventControl({ data, run }: { data: AdminOverviewDTO; run: Run }) {
         <div>
           <p className="eyebrow">Voting-Steuerung</p>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-stone-400">
-            {status === "SETUP" && "Bereite Kategorien, Kandidaten und die Reveal-Reihenfolge vor. Mit dem Start wird alles eingefroren."}
+            {status === "SETUP" && "Bereite Kategorien, Kandidaten, Clips und die Reveal-Reihenfolge vor. Mit dem Start wird alles eingefroren."}
             {status === "VOTING" && "Das Voting läuft. Zuschauer können jetzt abstimmen. Beende es, wenn du bereit für die Auswertung bist."}
             {status === "CLOSED" && "Das Voting ist beendet und die Ergebnisse sind berechnet – aber noch geheim. Starte den Reveal-Modus, wenn die Show beginnt."}
             {status === "REVEAL" && (finale ? "Die Verleihung ist abgeschlossen. Du kannst ein neues Event für die nächste Ausgabe anlegen." : "Der Reveal-Modus ist aktiv. Steuere die Enthüllung über das Reveal-Kontrollpanel.")}
@@ -193,9 +202,15 @@ function EventControl({ data, run }: { data: AdminOverviewDTO; run: Run }) {
         <p>
           Mit dem Start wird die Abstimmung für alle angemeldeten Zuschauer freigeschaltet.{" "}
           <strong className="text-[var(--color-gold-light)]">
-            Kategorien, Kandidaten und Reihenfolge können danach nicht mehr verändert werden.
+            Kategorien, Kandidaten, Clips und Reihenfolge können danach nicht mehr verändert werden.
           </strong>
         </p>
+        {data.stats.openSubmissions > 0 && (
+          <p className="mt-4 rounded-2xl border border-amber-300/30 bg-amber-900/15 px-4 py-3 text-sm text-amber-100">
+            Es gibt noch {data.stats.openSubmissions} unbearbeitete{data.stats.openSubmissions === 1 ? " Einsendung" : " Einsendungen"}.
+            Nach dem Start können sie nicht mehr übernommen werden.
+          </p>
+        )}
         {problems.length > 0 && (
           <div className="mt-4">
             <ErrorNote>
@@ -214,13 +229,16 @@ function EventControl({ data, run }: { data: AdminOverviewDTO; run: Run }) {
                   <span className="font-semibold text-stone-100">{c.name}</span>
                   {c.abbreviation && <span className="text-xs text-stone-500">{c.abbreviation}</span>}
                 </div>
-                <span className="text-xs tracking-wider text-stone-400">{c.nominees.length} Kandidaten</span>
+                <span className="text-xs tracking-wider text-stone-400">{entryCount(c)} {isClipCategory(c) ? "Clips" : "Kandidaten"}</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.nominees.map((n) => (
                   <span key={n.id} className="flex items-center gap-1.5 rounded-full bg-white/5 py-1 pl-1 pr-3 text-xs text-stone-300">
                     <Avatar src={n.avatarUrl} alt="" size={20} /> {n.displayName}
                   </span>
+                ))}
+                {c.clips?.map((x) => (
+                  <span key={x.id} className="max-w-full truncate rounded-full bg-white/5 px-3 py-1 text-xs text-stone-300">▶ {x.title}</span>
                 ))}
               </div>
             </div>
@@ -271,7 +289,7 @@ function EventControl({ data, run }: { data: AdminOverviewDTO; run: Run }) {
         onConfirm={() => act("newEvent", "Neues Event angelegt.")}
       >
         <p>
-          Es wird ein neues Event in der Vorbereitungsphase angelegt. Kategorien und Kandidaten werden übernommen und
+          Es wird ein neues Event in der Vorbereitungsphase angelegt. Kategorien, Kandidaten und Clips werden übernommen und
           können angepasst werden. Das abgeschlossene Event bleibt mit allen Stimmen in der Datenbank archiviert.
         </p>
       </ConfirmModal>
@@ -292,7 +310,7 @@ function CategoriesSection({ data, locked, run }: { data: AdminOverviewDTO; lock
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Verwaltung</p>
-          <h2 className="font-serif mt-1 text-3xl text-stone-100">Kategorien &amp; Kandidaten</h2>
+          <h2 className="font-serif mt-1 text-3xl text-stone-100">Kategorien, Kandidaten &amp; Clips</h2>
         </div>
         <button className="btn btn-gold" disabled={locked} onClick={() => setEditing("new")}>
           + Kategorie hinzufügen
@@ -310,6 +328,7 @@ function CategoriesSection({ data, locked, run }: { data: AdminOverviewDTO; lock
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-sm text-[var(--color-gold)]">#{c.priority}</span>
                   <h3 className="font-display gold-text text-xl tracking-wide sm:text-2xl">{c.name}</h3>
+                  <TypeBadge type={c.type} />
                   {c.abbreviation && (
                     <span className="rounded-md border border-[var(--hairline)] px-2 py-0.5 text-[0.65rem] font-bold tracking-[0.2em] text-[var(--color-gold-light)]">
                       {c.abbreviation}
@@ -328,6 +347,9 @@ function CategoriesSection({ data, locked, run }: { data: AdminOverviewDTO; lock
               </div>
             </div>
 
+            {isClipCategory(c) ? (
+              <CategoryClips category={c} categories={data.categories} locked={locked} run={run} />
+            ) : (
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {c.nominees.map((n) => (
                 <NomineeTile
@@ -353,7 +375,8 @@ function CategoriesSection({ data, locked, run }: { data: AdminOverviewDTO; lock
                 </button>
               )}
             </div>
-            {locked && c.nominees.length === 0 && <p className="mt-3 text-sm text-stone-500">Keine Kandidaten.</p>}
+            )}
+            {locked && !isClipCategory(c) && c.nominees.length === 0 && <p className="mt-3 text-sm text-stone-500">Keine Kandidaten.</p>}
           </article>
         ))}
       </div>
@@ -394,7 +417,7 @@ function CategoriesSection({ data, locked, run }: { data: AdminOverviewDTO; lock
       >
         <p>
           Die Kategorie <strong className="text-[var(--color-gold-light)]">„{deleting?.name}“</strong> und alle ihre
-          Nominierungen ({deleting?.nominees.length ?? 0}) werden gelöscht. Das kann nicht rückgängig gemacht werden.
+          {deleting && isClipCategory(deleting) ? " Clip-Zuordnungen" : " Nominierungen"} ({deleting ? entryCount(deleting) : 0}) werden gelöscht. Das kann nicht rückgängig gemacht werden.
         </p>
       </ConfirmModal>
 
@@ -444,36 +467,74 @@ function CategoryEditor({
   target: ConfigCategory | "new" | null;
   busy: boolean;
   onClose: () => void;
-  onSave: (body: { name: string; abbreviation: string; description: string }) => void;
+  onSave: (body: { name: string; abbreviation: string; description: string; type?: CategoryType }) => void;
 }) {
   const initial = target && target !== "new" ? target : null;
+  // Neue Kategorie: zuerst die Art wählen, dann das Formular
+  const [type, setType] = useState<CategoryType | null>(initial ? (initial.type ?? "CANDIDATE") : null);
   const [name, setName] = useState(initial?.name ?? "");
   const [abbreviation, setAbbr] = useState(initial?.abbreviation ?? "");
   const [description, setDesc] = useState(initial?.description ?? "");
+  if (target === "new" && !type) {
+    return (
+      <Modal open onClose={onClose} labelledBy="cat-type" width={720}>
+        <h2 id="cat-type" className="font-display gold-text text-2xl tracking-wide">Was für eine Kategorie?</h2>
+        <div className="hairline my-5" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TypeChoice
+            icon="♛"
+            title="Kandidaten-Kategorie"
+            text="Zuschauer stimmen für eine Person ab. Du nominierst Twitch-Accounts."
+            example="z. B. Mod of the Year"
+            onClick={() => setType("CANDIDATE")}
+          />
+          <TypeChoice
+            clip
+            icon="▶"
+            title="Clip-Kategorie"
+            text="Zuschauer stimmen für einen Twitch-Clip ab. Clips sind direkt abspielbar."
+            example="z. B. Clip of the Year"
+            onClick={() => setType("CLIP")}
+          />
+        </div>
+        <div className="mt-6 flex justify-end">
+          <button className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal open={Boolean(target)} onClose={busy ? undefined : onClose} labelledBy="cat-edit">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ name, abbreviation, description });
+          onSave({ name, abbreviation, description, ...(initial ? {} : { type: type! }) });
         }}
       >
         <h2 id="cat-edit" className="font-display gold-text text-2xl tracking-wide">
-          {initial ? "Kategorie bearbeiten" : "Neue Kategorie"}
+          {initial ? "Kategorie bearbeiten" : type === "CLIP" ? "Neue Clip-Kategorie" : "Neue Kandidaten-Kategorie"}
         </h2>
+        <div className="mt-3 flex items-center gap-3">
+          <TypeBadge type={type ?? undefined} />
+          {!initial && (
+            <button type="button" className="text-xs text-stone-500 hover:text-[var(--color-gold-light)]" onClick={() => setType(null)} disabled={busy}>
+              Art ändern
+            </button>
+          )}
+        </div>
         <div className="hairline my-5" />
         <div className="space-y-4">
           <div>
             <label className="label" htmlFor="cn">Name der Kategorie *</label>
-            <input id="cn" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Streamer of the Year" required minLength={2} maxLength={60} autoFocus />
+            <input id="cn" className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={type === "CLIP" ? "Clip of the Year" : "Streamer of the Year"} required minLength={2} maxLength={60} autoFocus />
           </div>
           <div>
             <label className="label" htmlFor="ca">Abkürzung (optional)</label>
-            <input id="ca" className="field" value={abbreviation} onChange={(e) => setAbbr(e.target.value)} placeholder="SOTY" maxLength={12} />
+            <input id="ca" className="field" value={abbreviation} onChange={(e) => setAbbr(e.target.value)} placeholder={type === "CLIP" ? "CLIP" : "SOTY"} maxLength={12} />
           </div>
           <div>
             <label className="label" htmlFor="cd">Beschreibung (optional)</label>
-            <textarea id="cd" className="field min-h-24 resize-y" value={description} onChange={(e) => setDesc(e.target.value)} placeholder="Der herausragendste Streamer des Jahres." maxLength={240} />
+            <textarea id="cd" className="field min-h-24 resize-y" value={description} onChange={(e) => setDesc(e.target.value)} placeholder={type === "CLIP" ? "Der legendärste Moment des Jahres." : "Der herausragendste Streamer des Jahres."} maxLength={240} />
           </div>
         </div>
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -487,6 +548,27 @@ function CategoryEditor({
   );
 }
 
+function TypeChoice({ icon, title, text, example, clip, onClick }: { icon: string; title: string; text: string; example: string; clip?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group flex flex-col items-start rounded-3xl border p-6 text-left transition hover:-translate-y-1 ${
+        clip
+          ? "border-violet-300/30 bg-gradient-to-b from-violet-500/15 to-black/40 hover:border-violet-300/70"
+          : "border-[var(--hairline)] bg-gradient-to-b from-[rgba(212,175,55,0.14)] to-black/40 hover:border-[var(--color-gold)]"
+      }`}
+    >
+      <span className={`grid h-14 w-14 place-items-center border text-2xl ${clip ? "rounded-xl border-violet-300/40 text-violet-200" : "rounded-full border-[var(--color-gold)] text-[var(--color-gold-light)]"}`} aria-hidden>
+        {icon}
+      </span>
+      <span className="font-serif mt-5 text-2xl text-stone-100">{title}</span>
+      <span className="mt-2 text-sm leading-relaxed text-stone-400">{text}</span>
+      <span className="mt-4 text-xs text-stone-500">{example}</span>
+    </button>
+  );
+}
+
 function NomineeSearch({
   category,
   onClose,
@@ -496,86 +578,23 @@ function NomineeSearch({
   onClose: () => void;
   onAdd: (r: TwitchResult) => Promise<boolean>;
 }) {
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<TwitchResult[] | null>(null);
   const [selected, setSelected] = useState<TwitchResult | null>(null);
-  const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (category) {
-      setQ("");
-      setResults(null);
-      setSelected(null);
-      setError(null);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [category]);
-
-  const existing = new Set(category?.nominees.map((n) => n.twitchId));
-
-  const search = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (q.trim().length < 2) return;
-    setBusy(true);
-    setError(null);
-    setSelected(null);
-    try {
-      const r = await api<{ results: TwitchResult[] }>(`/api/admin/twitch/search?q=${encodeURIComponent(q.trim())}`);
-      setResults(r.results);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Suche fehlgeschlagen.");
-      setResults(null);
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => setSelected(null), [category?.id]);
 
   return (
     <Modal open={Boolean(category)} onClose={adding ? undefined : onClose} width={600} labelledBy="ns-title">
       <p className="eyebrow">{category?.name}</p>
-      <h2 id="ns-title" className="font-display gold-text mt-2 text-2xl tracking-wide">Twitch-Nutzer suchen</h2>
-      <form onSubmit={search} className="mt-5 flex gap-2">
-        <input ref={inputRef} className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Twitch-Benutzername, z. B. Mustafa123" maxLength={50} />
-        <button className="btn btn-gold shrink-0" disabled={busy || q.trim().length < 2}>
-          {busy ? <Spinner /> : "Suchen"}
-        </button>
-      </form>
-      <div className="mt-4">
-        <ErrorNote>{error}</ErrorNote>
-      </div>
-      <div className="mt-4 max-h-[46dvh] space-y-2 overflow-auto pr-1">
-        {results?.length === 0 && <p className="py-6 text-center text-sm text-stone-500">Keine Twitch-Nutzer gefunden.</p>}
-        {results?.map((r) => {
-          const already = existing.has(r.twitchId);
-          const sel = selected?.twitchId === r.twitchId;
-          return (
-            <button
-              key={r.twitchId}
-              disabled={already}
-              onClick={() => setSelected(r)}
-              className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                sel
-                  ? "border-[var(--color-gold)] bg-[rgba(212,175,55,0.1)] shadow-[0_0_30px_-10px_rgba(212,175,55,0.6)]"
-                  : "border-white/5 bg-black/30 hover:border-[var(--hairline)]"
-              } disabled:cursor-not-allowed disabled:opacity-40`}
-            >
-              <Avatar src={r.avatarUrl} alt="" size={48} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-stone-100">{r.displayName}</span>
-                <span className="block truncate text-xs text-stone-500">twitch.tv/{r.login}</span>
-              </span>
-              {already ? (
-                <span className="text-[0.65rem] tracking-[0.15em] text-stone-400 uppercase">Bereits nominiert</span>
-              ) : sel ? (
-                <span className="text-[var(--color-gold-light)]">✓</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+      <h2 id="ns-title" className="font-display gold-text mt-2 mb-5 text-2xl tracking-wide">Twitch-Nutzer suchen</h2>
+      <TwitchUserPicker
+        key={category?.id}
+        endpoint="/api/admin/twitch/search"
+        existing={new Set(category?.nominees.map((n) => n.twitchId))}
+        selected={selected}
+        onSelect={setSelected}
+        autoFocus
+      />
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button className="btn btn-ghost" onClick={onClose} disabled={adding}>Schließen</button>
         <button
@@ -656,6 +675,7 @@ function PrioritySection({ data, locked, run }: { data: AdminOverviewDTO; locked
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-stone-100">{c.name}</span>
               <span className="block text-[0.65rem] tracking-[0.15em] text-stone-500 uppercase">
+                {isClipCategory(c) && <span className="text-violet-300/80">▶ Clips · </span>}
                 Enthüllung {items.length - i}. von {items.length}
                 {i === 0 && " · Finale"}
               </span>
@@ -692,7 +712,10 @@ function ResultsSection({ data }: { data: AdminOverviewDTO }) {
         <div className="mt-5 space-y-5">
           {status === "VOTING" &&
             data.categories.map((c) => {
-              const rows = c.nominees
+              const rows = (isClipCategory(c)
+                ? (c.clips ?? []).map((x) => ({ id: x.id, label: x.title }))
+                : c.nominees.map((x) => ({ id: x.id, label: x.displayName }))
+              )
                 .map((n) => ({ n, v: data.liveCounts?.[`${c.id}:${n.id}`] ?? 0 }))
                 .sort((a, b) => b.v - a.v);
               return (
@@ -701,7 +724,7 @@ function ResultsSection({ data }: { data: AdminOverviewDTO }) {
                   <ul className="mt-2 space-y-1">
                     {rows.map(({ n, v }) => (
                       <li key={n.id} className="flex justify-between text-sm text-stone-300">
-                        <span className="truncate">{n.displayName}</span>
+                        <span className="truncate">{n.label}</span>
                         <span className="tabular-nums text-stone-400">{v}</span>
                       </li>
                     ))}
@@ -718,12 +741,15 @@ function ResultsSection({ data }: { data: AdminOverviewDTO }) {
                 </div>
                 <ul className="mt-2 space-y-1">
                   {[...c.groups].reverse().flatMap((g) =>
-                    g.nominees.map((n) => (
+                    (g.clips?.length
+                      ? g.clips.map((x) => ({ id: x.id, label: x.title }))
+                      : g.nominees.map((x) => ({ id: x.id, label: x.displayName }))
+                    ).map((n) => (
                       <li key={n.id} className="flex items-center justify-between gap-2 text-sm">
                         <span className={`w-14 shrink-0 font-bold ${toneClass(g.place)}`}>
-                          {g.place}.{g.nominees.length > 1 && "="}
+                          {g.place}.{groupSize(g) > 1 && "="}
                         </span>
-                        <span className="flex-1 truncate text-stone-300">{n.displayName}</span>
+                        <span className="flex-1 truncate text-stone-300">{n.label}</span>
                         <span className="tabular-nums text-stone-400">{g.votes}</span>
                       </li>
                     )),

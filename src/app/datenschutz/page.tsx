@@ -88,7 +88,7 @@ export default function Datenschutz() {
 
           <H2>3. Datenbank</H2>
           <p>
-            Die Daten der Seite (siehe Abschnitte 4 bis 6) werden in einer Datenbank des Anbieters{" "}
+            Die Daten der Seite (siehe Abschnitte 4 bis 7) werden in einer Datenbank des Anbieters{" "}
             <strong>Neon, Inc.</strong> (USA) gespeichert, die in Frankfurt am Main betrieben wird. Neon verarbeitet die
             Daten ausschließlich in unserem Auftrag (Art. 28 DSGVO). Mehr dazu:{" "}
             <a href="https://neon.com/privacy-policy" target="_blank" rel="noopener noreferrer">
@@ -99,7 +99,7 @@ export default function Datenschutz() {
 
           <H2>4. Anmeldung mit Twitch</H2>
           <p>
-            Zum Abstimmen meldest du dich über deinen Twitch-Account an. Anbieter ist{" "}
+            Zum Abstimmen und für Einsendungen meldest du dich über deinen Twitch-Account an. Anbieter ist{" "}
             <strong>Twitch Interactive, Inc.</strong>, 350 Bush Street, 2nd Floor, San Francisco, CA 94104, USA. Die
             Anmeldung findet direkt bei Twitch statt. Wir erhalten <strong>nie dein Passwort</strong> und auch nicht
             deine E-Mail-Adresse, sondern nur:
@@ -127,12 +127,20 @@ export default function Datenschutz() {
           <H2>5. Abstimmung</H2>
           <p>
             Wenn du deine Stimmen abgibst, speichern wir zusammen mit deiner Twitch-Nutzer-ID, welchen Kandidaten du in
-            welcher Kategorie gewählt hast, und den Zeitpunkt. Das ist nötig, um die Stimmen zu zählen und
+            welcher Kategorie gewählt hast (bzw. welchen Clip), und den Zeitpunkt. Das ist nötig, um die Stimmen zu zählen und
             Mehrfachabstimmungen zu verhindern. Öffentlich gezeigt werden ausschließlich die Gesamtergebnisse (Anzahl
             der Stimmen pro Kandidat), niemals, wer wie abgestimmt hat. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
           </p>
 
-          <H2>6. Nominierte</H2>
+          <H2>6. Einsendungen</H2>
+          <p>
+            Vor dem Votingstart kannst du Kategorien, Kandidaten und Twitch-Clips vorschlagen. Wir speichern dann deinen
+            Vorschlag samt deiner Begründung oder Beschreibung, deine Twitch-Nutzer-ID, deinen Namen, den Zeitpunkt und
+            ob der Vorschlag angenommen wurde. Deinen Namen als Einsender sieht nur die Verwaltung der Seite, er wird
+            nicht öffentlich gezeigt. Rechtsgrundlage ist die Bearbeitung deines Vorschlags (Art. 6 Abs. 1 lit. b DSGVO).
+          </p>
+
+          <H2>7. Nominierte und Clips</H2>
           <p>
             Für die Nominierungen zeigen wir öffentliche Twitch-Profildaten der nominierten Personen an (Twitch-Nutzer-ID,
             Benutzername, Profilbild). Diese werden über die offizielle Twitch-Schnittstelle abgerufen und bei der
@@ -140,15 +148,26 @@ export default function Datenschutz() {
             Interesse an der Durchführung der Community-Preisverleihung (Art. 6 Abs. 1 lit. f DSGVO). Wer nicht
             nominiert sein möchte, kann uns jederzeit kontaktieren. Wir entfernen die Nominierung dann.
           </p>
-
-          <H2>7. Profilbilder von Twitch-Servern</H2>
           <p>
-            Profilbilder werden direkt von den Servern von Twitch (static-cdn.jtvnw.net) geladen. Dabei wird deine
+            Zu nominierten Clips speichern wir die öffentlichen Angaben von Twitch: Link, Titel, Vorschaubild, Dauer,
+            den Kanal und den Namen der Person, die den Clip erstellt hat. Auch hier gilt: Wer in einem Clip vorkommt
+            oder ihn erstellt hat und das nicht möchte, kann sich jederzeit bei uns melden.
+          </p>
+
+          <H2>8. Bilder und Clips von Twitch-Servern</H2>
+          <p>
+            Profilbilder und Vorschaubilder von Clips werden direkt von den Servern von Twitch geladen. Dabei wird deine
             IP-Adresse an Twitch übermittelt. Das ist technisch notwendig, um die Bilder anzuzeigen (Art. 6 Abs. 1
             lit. f DSGVO).
           </p>
+          <p>
+            Clips werden mit dem offiziellen Player von Twitch (clips.twitch.tv) abgespielt. Er wird{" "}
+            <strong>erst geladen, wenn du auf „Abspielen“ klickst</strong>. Dann erhält Twitch deine IP-Adresse sowie
+            Geräte- und Browserdaten und kann eigene Cookies setzen und die Nutzung auswerten. Auf der Präsentationsseite
+            der Preisverleihung startet die Regie den Player, dort wird er ohne deinen Klick geladen.
+          </p>
 
-          <H2>8. Cookies und lokaler Speicher</H2>
+          <H2>9. Cookies und lokaler Speicher</H2>
           <p>Wir setzen ausschließlich technisch notwendige Cookies:</p>
           <ul>
             <li>
@@ -156,6 +175,9 @@ export default function Datenschutz() {
             </li>
             <li>
               <strong>oa_oauth_state</strong>: schützt den Login-Vorgang vor Manipulation (10 Minuten).
+            </li>
+            <li>
+              <strong>oa_next</strong>: bringt dich nach dem Login zurück zum Einsende-Formular (10 Minuten).
             </li>
             <li>
               <strong>oa_admin</strong>: nur für die Verwaltung der Seite (12 Stunden).
@@ -171,22 +193,22 @@ export default function Datenschutz() {
             findet keine Verbindung zu Google statt.
           </p>
 
-          <H2>9. Übermittlung in die USA</H2>
+          <H2>10. Übermittlung in die USA</H2>
           <p>
             Vercel, Neon und Twitch sind Unternehmen mit Sitz in den USA. Soweit dabei Daten in die USA übermittelt
             werden, geschieht dies auf Grundlage des EU-US Data Privacy Framework (Angemessenheitsbeschluss, Art. 45
             DSGVO) bzw. der EU-Standardvertragsklauseln (Art. 46 DSGVO).
           </p>
 
-          <H2>10. Speicherdauer</H2>
+          <H2>11. Speicherdauer</H2>
           <p>
             Anmelde-Sitzungen enden automatisch nach Ablauf der oben genannten Zeiten. Deine Profilangaben und
-            abgegebenen Stimmen speichern wir, solange sie für die Durchführung der Preisverleihung und die
+            abgegebenen Stimmen und Einsendungen speichern wir, solange sie für die Durchführung der Preisverleihung und die
             Nachvollziehbarkeit ihrer Ergebnisse erforderlich sind. Auf Anfrage löschen wir deine Daten jederzeit,
             soweit dem keine gesetzliche Pflicht zur Aufbewahrung entgegensteht.
           </p>
 
-          <H2>11. Deine Rechte</H2>
+          <H2>12. Deine Rechte</H2>
           <p>Du hast jederzeit das Recht auf:</p>
           <ul>
             <li>Auskunft über deine gespeicherten Daten (Art. 15 DSGVO),</li>
@@ -206,9 +228,9 @@ export default function Datenschutz() {
           </ul>
           <p>Wende dich dafür einfach an die oben genannte Kontaktadresse.</p>
 
-          <H2>12. Freiwilligkeit</H2>
+          <H2>13. Freiwilligkeit</H2>
           <p>
-            Die Teilnahme am Voting ist freiwillig. Ohne Anmeldung mit Twitch ist eine Abstimmung jedoch nicht möglich,
+            Die Teilnahme am Voting und an den Einsendungen ist freiwillig. Ohne Anmeldung mit Twitch ist eine Abstimmung jedoch nicht möglich,
             da sonst Mehrfachabstimmungen nicht verhindert werden könnten. Eine automatisierte Entscheidungsfindung oder
             Profilbildung findet nicht statt.
           </p>

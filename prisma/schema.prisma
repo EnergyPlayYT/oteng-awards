@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
   url       = env("DATABASE_URL")
   // Direkte (nicht gepoolte) Verbindung für Migrationen. Lokal = DATABASE_URL.
   directUrl = env("DIRECT_URL")
@@ -22,6 +22,23 @@ enum EventStatus {
   REVEAL // Präsentationsmodus aktiv
 }
 
+enum CategoryType {
+  CANDIDATE // Abstimmung über Twitch-Nutzer
+  CLIP // Abstimmung über Twitch-Clips
+}
+
+enum SubmissionType {
+  CATEGORY
+  CANDIDATE
+  CLIP
+}
+
+enum SubmissionStatus {
+  NEW
+  ACCEPTED
+  REJECTED
+}
+
 model User {
   id          String   @id @default(cuid())
   twitchId    String   @unique
@@ -31,8 +48,9 @@ model User {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  sessions Session[]
-  ballots  Ballot[]
+  sessions    Session[]
+  ballots     Ballot[]
+  submissions Submission[]
 }
 
 model Admin {
@@ -73,25 +91,32 @@ model VotingEvent {
   version   Int         @default(1)
   createdAt DateTime    @default(now())
 
-  categories Category[]
-  ballots    Ballot[]
-  votes      Vote[]
-  reveal     RevealState?
+  categories  Category[]
+  ballots     Ballot[]
+  votes       Vote[]
+  clipVotes   ClipVote[]
+  submissions Submission[]
+  reveal      RevealState?
 }
 
 model Category {
-  id           String   @id @default(cuid())
+  id           String       @id @default(cuid())
   eventId      String
+  // Wird beim Anlegen festgelegt und danach nicht mehr geändert
+  type         CategoryType @default(CANDIDATE)
   name         String
   abbreviation String?
   description  String?
   // 1 = wichtigste Kategorie (wird zuletzt enthüllt)
   priority     Int
-  createdAt    DateTime @default(now())
+  createdAt    DateTime     @default(now())
 
-  event    VotingEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  nominees CategoryNominee[]
-  votes    Vote[]
+  event       VotingEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  nominees    CategoryNominee[]
+  votes       Vote[]
+  clips       CategoryClip[]
+  clipVotes   ClipVote[]
+  submissions Submission[]
 
   @@index([eventId, priority])
 }
@@ -121,6 +146,77 @@ model CategoryNominee {
   @@id([categoryId, nomineeId])
 }
 
+// Twitch-Clip. Alle Angaben stammen serverseitig von der Twitch-API.
+model Clip {
+  id              String   @id @default(cuid())
+  twitchClipId    String   @unique
+  url             String
+  title           String
+  creatorName     String
+  broadcasterName String
+  thumbnailUrl    String
+  duration        Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  categories  CategoryClip[]
+  votes       ClipVote[]
+  submissions Submission[]
+}
+
+model CategoryClip {
+  categoryId String
+  clipId     String
+  addedAt    DateTime @default(now())
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  clip     Clip     @relation(fields: [clipId], references: [id], onDelete: Cascade)
+
+  // Ein Clip kann pro Kategorie nur einmal existieren
+  @@id([categoryId, clipId])
+}
+
+// Einsendung eines Zuschauers. Landet erst nach Freigabe durch den Admin im Voting.
+model Submission {
+  id          String           @id @default(cuid())
+  eventId     String
+  userId      String
+  type        SubmissionType
+  status      SubmissionStatus @default(NEW)
+  // Verhindert doppelte Einsendungen auch bei parallelen Requests
+  dedupeKey   String
+  createdAt   DateTime         @default(now())
+  processedAt DateTime?
+
+  // Kategorie-Vorschlag: Name, Abkürzung, Beschreibung, Begründung
+  // Kandidat/Clip: title = Anzeigename bzw. Clip-Titel
+  title        String
+  abbreviation String?
+  description  String?
+  reason       String?
+
+  // Kandidaten-Vorschlag: Zielkategorie (Name bleibt auch nach Löschung nachvollziehbar).
+  // Nach der Übernahme bei allen Arten: die Kategorie, in der die Einsendung gelandet ist.
+  categoryId           String?
+  categoryName         String?
+  candidateTwitchId    String?
+  candidateLogin       String?
+  candidateDisplayName String?
+  candidateAvatarUrl   String?
+
+  clipId  String?
+  clipUrl String?
+
+  event    VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  clip     Clip?       @relation(fields: [clipId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, dedupeKey])
+  @@index([eventId, status, type])
+  @@index([userId])
+}
+
 // Teilnahme-Nachweis: genau ein Ballot pro Twitch-Account und Event.
 // Der Unique-Index ist die letzte Verteidigungslinie gegen Doppel-Votes,
 // auch bei parallel eintreffenden Requests.
@@ -131,9 +227,10 @@ model Ballot {
   voterTwitchId String
   createdAt     DateTime @default(now())
 
-  event VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  votes Vote[]
+  event     VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes     Vote[]
+  clipVotes ClipVote[]
 
   @@unique([eventId, voterTwitchId])
 }
@@ -157,6 +254,26 @@ model Vote {
   @@index([categoryId, nomineeId])
 }
 
+// Stimme für einen Clip – bewusst getrennt von Vote (Stimme für eine Person).
+model ClipVote {
+  id            String   @id @default(cuid())
+  ballotId      String
+  eventId       String
+  voterTwitchId String
+  categoryId    String
+  clipId        String
+  createdAt     DateTime @default(now())
+
+  ballot   Ballot      @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  event    VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  clip     Clip        @relation(fields: [clipId], references: [id], onDelete: Cascade)
+
+  // Eine Stimme pro Nutzer und Kategorie
+  @@unique([eventId, voterTwitchId, categoryId])
+  @@index([categoryId, clipId])
+}
+
 model RevealState {
   eventId       String   @id
   // -1 = Eröffnungsbildschirm, 0..n-1 = Kategorie in Reveal-Reihenfolge
@@ -165,6 +282,8 @@ model RevealState {
   revealedCount Int      @default(0)
   finale        Boolean  @default(false)
   paused        Boolean  @default(false)
+  // Clip, der gerade auf der Bühne abgespielt wird (nur bereits enthüllte Clips)
+  playingClipId String?
   updatedAt     DateTime @updatedAt
 
   event VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)

@@ -94,7 +94,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
     <p class="lede">Die Show läuft in vier Phasen. Fast alles lässt sich jederzeit neu laden oder korrigieren, aber zwei Klicks sind endgültig: Voting starten und Voting beenden.</p>
 
     <div class="flow" aria-label="Ablauf in vier Phasen">
-      <div class="ph"><div class="dot">1</div><div><b>Vorbereitung</b><small>Kategorien, Kandidaten, Reihenfolge</small></div></div>
+      <div class="ph"><div class="dot">1</div><div><b>Vorbereitung</b><small>Einsendungen, Kategorien, Kandidaten, Clips</small></div></div>
       <div class="ph lock"><div class="dot">2</div><div><b>Voting</b><small>Zuschauer stimmen ab, alles eingefroren</small></div></div>
       <div class="ph lock"><div class="dot">3</div><div><b>Beendet</b><small>Ergebnisse berechnet, noch geheim</small></div></div>
       <div class="ph"><div class="dot">4</div><div><b>Show</b><small>Enthüllung live im Stream</small></div></div>
@@ -104,7 +104,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
     <div class="must">
       <div><b>Passwort nur persönlich</b><span>Nie per Chat schicken, nie aufschreiben, nie im Stream zeigen.</span></div>
       <div><b>Steuerung nie im Stream</b><span>Das Admin-Gerät zeigt vorab, wer gewinnt.</span></div>
-      <div><b>Vor dem Start genau prüfen</b><span>Danach ist an Kategorien und Kandidaten nichts mehr änderbar.</span></div>
+      <div><b>Vor dem Start genau prüfen</b><span>Danach ist an Kategorien, Kandidaten und Clips nichts mehr änderbar.</span></div>
     </div>
   </div>
 </header>
@@ -118,6 +118,8 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <div class="links">
     <div class="link"><b>Für Zuschauer</b><a href="https://oteng-awards.vercel.app">oteng-awards.vercel.app</a><small>Diesen Link im Chat teilen</small></div>
     <div class="link"><b>Admin-Panel</b><a href="https://oteng-awards.vercel.app/admin">oteng-awards.vercel.app/admin</a><small>Verwaltung und Start / Ende des Votings</small></div>
+    <div class="link"><b>Einsende-Formular</b><a href="https://oteng-awards.vercel.app/einreichen">oteng-awards.vercel.app/einreichen</a><small>Vor dem Voting im Chat teilen</small></div>
+    <div class="link"><b>Einsendungen prüfen</b><a href="https://oteng-awards.vercel.app/admin/einsendungen">oteng-awards.vercel.app/admin/einsendungen</a><small>Vorschläge übernehmen oder ablehnen</small></div>
     <div class="link"><b>Reveal-Steuerung</b><a href="https://oteng-awards.vercel.app/admin/reveal">oteng-awards.vercel.app/admin/reveal</a><small>Nur auf deinem eigenen Gerät öffnen</small></div>
     <div class="link"><b>OBS-Bühne</b><a href="https://oteng-awards.vercel.app/reveal">oteng-awards.vercel.app/reveal</a><small>Mit Soundeffekten: <code>/reveal?sound=1</code></small></div>
   </div>
@@ -140,11 +142,22 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
   <h2>Phase 1: Vorbereitung</h2>
   <p>In dieser Phase ist alles frei änderbar. Den aktuellen Status siehst du oben im Admin-Panel.</p>
   <ol class="steps">
-    <li><strong>Kategorien</strong> anlegen, umbenennen oder löschen (Name, Abkürzung, Beschreibung). Voreingestellt sind Mod of the Year, Chatter of the Year und Clipper of the Year.</li>
+    <li><strong>Kategorien</strong> anlegen, umbenennen oder löschen (Name, Abkürzung, Beschreibung). Beim Anlegen wählst du zuerst den Typ: <strong>Kandidaten</strong> (Personen) oder <strong>Clips</strong> (Twitch-Clips). Voreingestellt sind Mod of the Year, Chatter of the Year und Clipper of the Year.</li>
     <li><strong>Kandidaten hinzufügen:</strong> Unter einer Kategorie auf <strong>+</strong> klicken, den Twitch-Namen suchen, die Person auswählen und „Kandidat hinzufügen“ drücken.
       <ul><li>Dieselbe Person darf in mehreren Kategorien stehen, aber nicht doppelt in einer.</li><li>Jede Kategorie braucht mindestens einen Kandidaten, sonst startet das Voting nicht.</li></ul></li>
+    <li><strong>Clips hinzufügen:</strong> In einer Clip-Kategorie den Twitch-Link des Clips einfügen. Titel, Bild und Ersteller kommen automatisch von Twitch. Clips kannst du abspielen, entfernen oder in eine andere Clip-Kategorie verschieben.</li>
     <li><strong>Reveal Priority</strong> festlegen, mit den Pfeilen oder per Ziehen. <strong>Oben steht die wichtigste Kategorie.</strong> In der Show wird von unten nach oben enthüllt, die oberste Kategorie ist also das große Finale.</li>
   </ol>
+
+  <h3>Einsendungen der Zuschauer</h3>
+  <p>Bis zum Votingstart können Zuschauer mit Twitch-Login Kategorien, Kandidaten und Clips vorschlagen. Die Vorschläge landen nur bei dir, nichts erscheint automatisch im Voting.</p>
+  <ul>
+    <li>Im Admin-Panel oben auf <strong>„Einsendungen“</strong>. Die Zahl zeigt, wie viele noch offen sind.</li>
+    <li>Mit den Filtern nach Typ und Status (Neu, Angenommen, Abgelehnt) sortieren. Wird ein Kandidat mehrfach vorgeschlagen, siehst du die Anzahl.</li>
+    <li><strong>„Ins Voting übernehmen“</strong> fügt den Vorschlag sofort hinzu, <strong>„Ablehnen“</strong> legt ihn ab. Beides bleibt nachvollziehbar.</li>
+    <li>Clips vor dem Übernehmen immer ganz ansehen.</li>
+  </ul>
+  <div class="note"><strong>Wichtig:</strong> Mit dem Votingstart schließt das Formular. Offene Einsendungen lassen sich danach nicht mehr übernehmen.</div>
 </div></section>
 
 <section class="band" id="voting"><div class="wrap">
@@ -155,7 +168,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
       <ol class="steps">
         <li>Auf <strong>„▶ Voting starten“</strong> klicken. Eine Übersicht zeigt alle Kategorien, Kandidaten und die Reihenfolge. Genau prüfen, dann bestätigen.</li>
         <li>Den Zuschauer-Link im Chat teilen.</li>
-        <li>Zuschauer melden sich mit Twitch an, wählen pro Kategorie eine Person und senden ab. Jeder Twitch-Account kann genau einmal abstimmen.</li>
+        <li>Zuschauer melden sich mit Twitch an, wählen pro Kategorie eine Person oder einen Clip und senden ab. Jeder Twitch-Account kann genau einmal abstimmen.</li>
         <li>Im Admin-Panel siehst du live, wie viele abgestimmt haben. Die Ergebnisse sind hinter einem Spoiler-Schalter versteckt.</li>
       </ol>
     </div>
@@ -167,7 +180,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
       </ol>
     </div>
   </div>
-  <div class="note alert"><strong>Nicht rückgängig zu machen:</strong> Ab dem Start sind Kategorien, Kandidaten und Reihenfolge eingefroren, auch für den Admin. Das Beenden ist ebenfalls endgültig.</div>
+  <div class="note alert"><strong>Nicht rückgängig zu machen:</strong> Ab dem Start sind Kategorien, Kandidaten, Clips und Reihenfolge eingefroren, auch für den Admin. Das Beenden ist ebenfalls endgültig.</div>
 </div></section>
 
 <section class="band" id="show"><div class="wrap">
@@ -210,6 +223,13 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
     <li>Nach jedem Klick ist der Knopf kurz gesperrt („Animation läuft…“), damit keine Animation abgeschnitten wird. Beim Gewinner dauert das etwa 9 Sekunden.</li>
   </ul>
 
+  <h3>Clips in der Show</h3>
+  <ul>
+    <li>Clip-Kategorien laufen mit denselben Knöpfen. Auf der Bühne erscheinen Clip-Bild, Titel, Ersteller, Platz und Stimmen.</li>
+    <li>Nach einer Enthüllung kannst du den Clip unter <strong>„Clip auf der Bühne“</strong> mit <strong>„Abspielen“</strong> groß zeigen. Er endet mit „Beenden“ oder der nächsten Enthüllung.</li>
+    <li>Damit der Clip-Ton im Stream landet, in der OBS-Browserquelle „Audio über OBS steuern“ einschalten. Vor der Show einmal testen.</li>
+  </ul>
+
   <div class="note alert"><strong>Spoiler-Gefahr:</strong> Die Reveal-Steuerung zeigt unter „Als Nächstes“ schon, wer kommt. Dieses Fenster darf nie im Stream oder auf einem geteilten Bildschirm zu sehen sein.</div>
 
   <h3>Was die Zuschauer sehen</h3>
@@ -241,6 +261,8 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
       <tr><td>Bühne in OBS hängt oder zeigt einen alten Stand</td><td>In OBS bei der Browserquelle „Aktualisieren“ klicken. Der Fortschritt bleibt erhalten.</td></tr>
       <tr><td>„Mit Twitch anmelden“ funktioniert nicht</td><td>Kurz später erneut versuchen. Bleibt es kaputt, den Entwickler kontaktieren.</td></tr>
       <tr><td>Ein Zuschauer kann nicht abstimmen</td><td>Er hat schon abgestimmt (dann sieht er den Dankesbildschirm), oder das Voting ist noch nicht gestartet bzw. schon beendet.</td></tr>
+      <tr><td>Clip startet auf der Bühne nicht von selbst</td><td>In einem normalen Browserfenster einmal auf die Bühne klicken, sonst blockiert der Browser den Ton. In der kleinen Live-Vorschau ist das Standbild normal.</td></tr>
+      <tr><td>Clip-Link wird abgelehnt</td><td>Nur echte Twitch-Clip-Links gehen, keine VODs oder YouTube-Videos. Gelöschte Clips findet Twitch nicht mehr.</td></tr>
       <tr><td>Kandidatensuche findet niemanden</td><td>Den genauen Twitch-Loginnamen eingeben, nicht den Anzeigenamen mit Sonderzeichen.</td></tr>
       <tr><td>Admin-Login gesperrt</td><td>Ein paar Minuten warten. Die Sperre schützt vor Rateversuchen.</td></tr>
       <tr><td>Seite ist komplett nicht erreichbar</td><td>Den Entwickler kontaktieren.</td></tr>
@@ -252,9 +274,9 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
 <section class="band" id="datenschutz"><div class="wrap">
   <h2>Rechtliches und Datenschutz</h2>
   <ul>
-    <li>Betreiber laut Impressum ist <strong>Samuel Rich Oteng</strong>. Datenschutz-Anfragen kommen an <strong>oteng959@gmail.com</strong>.</li>
+    <li>Betreiber laut Impressum ist <strong>{{LEGAL_NAME}}</strong>. Datenschutz-Anfragen kommen an <strong>{{LEGAL_EMAIL}}</strong>.</li>
     <li>Möchte jemand gelöscht werden, muss das umgesetzt werden. Dafür gibt es keinen Knopf im Admin-Panel, also an den Entwickler weitergeben.</li>
-    <li>Wer nicht nominiert sein will, wird <strong>vor dem Votingstart</strong> einfach als Kandidat entfernt.</li>
+    <li>Wer nicht nominiert sein will, wird <strong>vor dem Votingstart</strong> einfach als Kandidat entfernt. Dasselbe gilt für Clips.</li>
     <li>Impressum und Datenschutzerklärung sind auf der Startseite unten verlinkt.</li>
   </ul>
 </div></section>

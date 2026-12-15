@@ -169,6 +169,10 @@
   }
 }
 
+.mystery-clip {
+  border-radius: 26px;
+}
+
 /* Spotlight-Karte */
 .spot-avatar {
   position: relative;
@@ -189,6 +193,16 @@
   background: radial-gradient(closest-side, var(--glow), transparent);
   z-index: -1;
   animation: breathe 3.2s ease-in-out infinite;
+}
+.spot-clip {
+  border-radius: 24px;
+}
+.spot-clip img {
+  border-radius: 19px;
+}
+.spot-clip::after {
+  inset: -60px;
+  border-radius: 80px;
 }
 .tone-gold {
   --tone: #d4af37;
@@ -298,6 +312,17 @@
   }
 }
 
+/* Clip-Sequenz: Clip → Titel → Ersteller → Platzierung → Stimmen */
+.seq [data-seq="creator"] {
+  animation: rise 1s 3.2s both var(--ease-lux);
+}
+.seq-clip [data-seq="votes"] {
+  animation: rise 1s 4.6s both var(--ease-lux);
+}
+.seq-clip [data-seq="rail"] {
+  animation: rise 1s 5.2s both var(--ease-lux);
+}
+
 /* Gewinner-Sequenz: deutlich länger */
 .seq-winner [data-seq="avatar"] {
   animation: winner-avatar 1.6s 4.6s both var(--ease-lux);
@@ -328,6 +353,15 @@
 }
 .seq-winner [data-seq="rail"] {
   animation: rise 1s 8s both var(--ease-lux);
+}
+.seq-winner [data-seq="creator"] {
+  animation: rise 1.1s 6.3s both var(--ease-lux);
+}
+.seq-winner.seq-clip [data-seq="votes"] {
+  animation: rise 1s 8s both var(--ease-lux);
+}
+.seq-winner.seq-clip [data-seq="rail"] {
+  animation: rise 1s 8.8s both var(--ease-lux);
 }
 .seq-winner [data-seq="drumroll"] {
   animation: drumroll 4.5s both;
@@ -469,6 +503,74 @@
   border-radius: 999px;
   object-fit: cover;
   border: 2px solid var(--tone);
+}
+
+.rail-clip {
+  border-radius: 20px;
+}
+.rail-clip img {
+  width: 100px;
+  height: 58px;
+  border-radius: 12px;
+}
+
+.rail-place {
+  font-size: 26px;
+}
+.rail-name {
+  max-width: 260px;
+  font-size: 22px;
+}
+.rail-votes {
+  font-size: 18px;
+  letter-spacing: 0.15em;
+  white-space: nowrap;
+}
+.rail-compact {
+  gap: 10px;
+  padding: 5px 16px 5px 5px;
+}
+.rail-compact img {
+  width: 38px;
+  height: 38px;
+}
+.rail-compact.rail-clip {
+  border-radius: 14px;
+}
+.rail-compact.rail-clip img {
+  width: 66px;
+  height: 38px;
+  border-radius: 9px;
+}
+.rail-compact .rail-place {
+  font-size: 19px;
+}
+.rail-compact .rail-name {
+  max-width: 150px;
+  font-size: 16px;
+}
+.rail-compact .rail-votes {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+/* Clip-Wiedergabe auf der Bühne */
+.stage-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 3, 3, 0.96);
+  animation: fade-in 0.6s ease both;
+}
+.stage-clip-frame {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid rgba(212, 175, 55, 0.7);
+  box-shadow: 0 0 120px -20px rgba(212, 175, 55, 0.5);
 }
 
 /* Intermission */

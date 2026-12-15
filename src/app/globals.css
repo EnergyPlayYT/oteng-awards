@@ -355,6 +355,84 @@ body {
   opacity: 0.9;
 }
 
+/* ───────────────────────── Clips ───────────────────────── */
+
+.clip-card {
+  align-items: stretch;
+  padding: 0.7rem 0.7rem 0.9rem;
+}
+/* Unsichtbarer Auswahl-Button über der ganzen Karte; nur „Abspielen“ liegt darüber */
+.clip-select {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.clip-select:focus-visible {
+  outline: 2px solid var(--color-gold-light);
+  outline-offset: 3px;
+}
+.clip-card .check-badge {
+  z-index: 3;
+  pointer-events: none;
+  top: 16px;
+  right: 16px;
+}
+.clip-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #111;
+}
+.clip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.8s var(--ease-lux);
+}
+.clip-card:hover .clip-thumb img {
+  transform: scale(1.04);
+}
+.clip-duration {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.78);
+}
+.clip-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 999px;
+  color: #1a1305;
+  background: linear-gradient(180deg, #f8e08a, #d4af37);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  transition: transform 0.35s var(--ease-lux), box-shadow 0.35s var(--ease-lux);
+}
+.clip-play:hover {
+  transform: scale(1.1);
+  box-shadow: 0 8px 40px rgba(212, 175, 55, 0.7);
+}
+.clip-play:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
 @property --angle {
   syntax: "<angle>";
   initial-value: 0deg;
@@ -409,11 +487,20 @@ body {
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(6px);
   animation: fade-in 0.3s ease;
 }
+/* Unschärfe bewusst auf eigener Ebene: Liegt ein Filter auf einem Elternelement,
+   hält Twitch den Clip-Player für verdeckt und startet ihn nicht. */
+.modal-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+}
 .modal {
+  backdrop-filter: none;
   width: 100%;
   max-height: calc(100dvh - 2rem);
   overflow: auto;

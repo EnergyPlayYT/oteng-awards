@@ -3,8 +3,9 @@ import "./reveal.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Laurel } from "@/components/Wordmark";
 import { useLiveState } from "@/components/useLiveState";
-import { placeTone } from "@/lib/results";
-import type { PlacementGroup, PublicReveal, PublicState } from "@/lib/types";
+import { ClipEmbed } from "@/components/clips";
+import { groupSize, placeTone } from "@/lib/results";
+import type { ClipInfo, PlacementGroup, PublicReveal, PublicState } from "@/lib/types";
 import { useStageSound } from "./sound";
 
 /**
@@ -84,6 +85,7 @@ export default function RevealStage() {
           </div>
         )}
       </div>
+      {reveal?.playingClip && !reveal.paused && <StageClip key={reveal.playingClip.id} clip={reveal.playingClip} scale={scale} />}
     </div>
   );
 }
@@ -102,8 +104,8 @@ function useStageScale() {
 }
 
 function placeLabel(g: PlacementGroup) {
-  if (g.place === 1) return g.nominees.length > 1 ? "WINNERS – 1ST PLACE" : "WINNER – 1ST PLACE";
-  return `${g.nominees.length > 1 ? "GETEILTER " : ""}${g.place}. PLATZ`;
+  if (g.place === 1) return groupSize(g) > 1 ? "WINNERS – 1ST PLACE" : "WINNER – 1ST PLACE";
+  return `${groupSize(g) > 1 ? "GETEILTER " : ""}${g.place}. PLATZ`;
 }
 
 function votesLabel(v: number) {
@@ -275,6 +277,41 @@ function Opening() {
   );
 }
 
+/**
+ * Enthüllter Clip in voller Größe. Start und Ende steuert der Admin im Kontrollpanel.
+ * Liegt bewusst außerhalb der per transform skalierten Bühne: In verkleinerten Elementen
+ * hält Twitch den Player für nicht sichtbar und startet ihn nicht automatisch.
+ */
+function StageClip({ clip, scale }: { clip: ClipInfo; scale: number }) {
+  // Die Vorschau im Kontrollpanel läuft stumm, damit der Ton nicht doppelt zu hören ist
+  const [muted, setMuted] = useState<boolean | null>(null);
+  useEffect(() => setMuted(new URLSearchParams(window.location.search).has("preview")), []);
+  // Nach dem Ende blendet Twitch fremde Clip-Empfehlungen ein. Auf der Bühne steht dann stattdessen das Standbild.
+  const [loaded, setLoaded] = useState(false);
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    if (!loaded || !clip.duration) return;
+    const t = setTimeout(() => setEnded(true), clip.duration * 1000 + 1500);
+    return () => clearTimeout(t);
+  }, [loaded, clip.duration]);
+  return (
+    <div className="stage-clip">
+      <div className="stage-clip-frame" style={{ width: 1504 * scale, height: 846 * scale }}>
+        {ended ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={clip.thumbnailUrl} alt="" className="animate-fade-in h-full w-full object-cover" referrerPolicy="no-referrer" />
+        ) : (
+          muted !== null && (
+            <ClipEmbed clipId={clip.twitchClipId} title={clip.title} autoplay muted={muted} className="h-full w-full" onLoad={() => setLoaded(true)} />
+          )
+        )}
+      </div>
+      <p className="truncate text-center font-semibold text-stone-100" style={{ fontSize: 40 * scale, marginTop: 28 * scale, maxWidth: 1500 * scale }}>{clip.title}</p>
+      <p className="text-stone-400" style={{ fontSize: 24 * scale }}>Clip von <span className="text-[var(--color-gold-light)]">{clip.creatorName}</span></p>
+    </div>
+  );
+}
+
 function CategoryIntro({ reveal }: { reveal: PublicReveal }) {
   const c = reveal.category!;
   return (
@@ -299,22 +336,35 @@ function CategoryIntro({ reveal }: { reveal: PublicReveal }) {
           {c.description}
         </p>
       )}
-      <div className="mystery animate-fade-up delay-5 mt-16 text-[72px]" style={{ width: 190, height: 190, animationDelay: "1.4s" }}>
+      <div
+        className={`mystery animate-fade-up delay-5 mt-16 text-[72px] ${c.type === "CLIP" ? "mystery-clip" : ""}`}
+        style={{ width: c.type === "CLIP" ? 338 : 190, height: 190, animationDelay: "1.4s" }}
+      >
         ???
       </div>
     </div>
   );
 }
 
+const RAIL_MAX = 10;
+
 function Placement({ reveal, spotlight, animate }: { reveal: PublicReveal; spotlight: PlacementGroup; animate: boolean }) {
   const c = reveal.category!;
   const winner = spotlight.place === 1;
-  const multi = spotlight.nominees.length > 1;
+  const clips = spotlight.clips?.length ? spotlight.clips : null;
+  const multi = groupSize(spotlight) > 1;
   const avatarSize = winner ? (multi ? 280 : 340) : multi ? 230 : 310;
   const tone = placeTone(spotlight.place);
   const others = c.revealed.slice(0, -1).reverse(); // bester bisheriger zuerst
-  const seqClass = animate ? (winner ? "seq seq-winner" : "seq") : "";
-  const nameDelay = winner ? 6400 : 3200;
+  // Viele Platzierungen: kleinere Leiste, damit sie Platz und Stimmen nie verdeckt
+  const rail = others.flatMap((g) => [
+    ...g.nominees.map((n) => ({ id: n.id, image: n.avatarUrl, label: n.displayName, place: g.place, votes: g.votes })),
+    ...(g.clips ?? []).map((x) => ({ id: x.id, image: x.thumbnailUrl, label: x.title, place: g.place, votes: g.votes })),
+  ]);
+  const compact = rail.length > 4;
+  const seqClass = animate ? `seq ${winner ? "seq-winner" : ""} ${clips ? "seq-clip" : ""}` : "";
+  // Clips: erst Platzierung, dann Stimmenzahl – Personen: umgekehrt
+  const votesDelay = clips ? (winner ? 8000 : 4600) : winner ? 6400 : 3200;
 
   return (
     <div className={`scene ${seqClass} tone-${tone}`}>
@@ -338,6 +388,7 @@ function Placement({ reveal, spotlight, animate }: { reveal: PublicReveal; spotl
       {/* Spotlight */}
       <div className="absolute inset-x-0 flex flex-col items-center" style={{ top: winner ? 232 : 262 }}>
         <div className="relative flex items-start justify-center" style={{ gap: multi ? 90 : 0, perspective: 1200 }}>
+          {clips && <ClipSpotlight clips={clips} place={spotlight.place} animate={animate} />}
           {spotlight.nominees.map((n) => (
             <div key={n.id} className="flex flex-col items-center">
               <div className="relative" style={{ width: avatarSize + 12, height: avatarSize + 12 }}>
@@ -367,16 +418,16 @@ function Placement({ reveal, spotlight, animate }: { reveal: PublicReveal; spotl
           {winner && animate && <Burst />}
         </div>
 
-        <div data-seq="votes" className="mt-6 flex items-baseline gap-4">
+        <div data-seq="votes" className={`${clips ? "order-3 mt-3" : "order-2 mt-6"} flex items-baseline gap-4`}>
           <span className="font-display tone-text tabular-nums" style={{ fontSize: winner ? 66 : 54 }}>
-            <CountUp value={spotlight.votes} delayMs={nameDelay} animate={animate} />
+            <CountUp value={spotlight.votes} delayMs={votesDelay} animate={animate} />
           </span>
           <span className="text-[26px] font-bold tracking-[0.4em] text-stone-300">{votesLabel(spotlight.votes)}</span>
         </div>
 
         <div
           data-seq="place"
-          className={`font-display mt-6 ${toneGradClass(spotlight.place)}`}
+          className={`font-display ${clips ? "order-2 mt-5" : "order-3 mt-6"} ${toneGradClass(spotlight.place)}`}
           style={{ fontSize: winner ? 54 : 44, letterSpacing: "0.32em" }}
         >
           {placeLabel(spotlight)}
@@ -385,20 +436,19 @@ function Placement({ reveal, spotlight, animate }: { reveal: PublicReveal; spotl
 
       {/* Bisherige Platzierungen */}
       {others.length > 0 && (
-        <div data-seq="rail" className="absolute inset-x-0 bottom-[46px] flex flex-wrap items-center justify-center gap-4 px-16">
-          {others.flatMap((g) =>
-            g.nominees.map((n) => (
-              <div key={n.id} className={`rail-chip tone-${placeTone(g.place)}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={n.avatarUrl} alt="" referrerPolicy="no-referrer" />
-                <span className="font-display tone-text text-[26px]">{g.place}.</span>
-                <span className="max-w-[260px] truncate text-[22px] font-semibold text-stone-100">{n.displayName}</span>
-                <span className="text-[18px] font-semibold tracking-[0.15em] text-stone-400">
-                  {g.votes} {votesLabel(g.votes)}
-                </span>
-              </div>
-            )),
-          )}
+        <div data-seq="rail" className="absolute inset-x-0 bottom-[40px] flex flex-wrap items-center justify-center px-16" style={{ gap: compact ? 10 : 16 }}>
+          {rail.slice(0, RAIL_MAX).map((r) => (
+            <div key={r.id} className={`rail-chip ${clips ? "rail-clip" : ""} ${compact ? "rail-compact" : ""} tone-${placeTone(r.place)}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.image} alt="" referrerPolicy="no-referrer" />
+              <span className="rail-place font-display tone-text">{r.place}.</span>
+              <span className="rail-name truncate font-semibold text-stone-100">{r.label}</span>
+              <span className="rail-votes font-semibold text-stone-400">
+                {r.votes} {votesLabel(r.votes)}
+              </span>
+            </div>
+          ))}
+          {rail.length > RAIL_MAX && <span className="text-[18px] text-stone-400">+ {rail.length - RAIL_MAX} weitere</span>}
         </div>
       )}
 
@@ -429,6 +479,50 @@ function Placement({ reveal, spotlight, animate }: { reveal: PublicReveal; spotl
   );
 }
 
+/** Enthüllung eines (oder mehrerer gleichplatzierter) Clips: Bild → Titel → Ersteller. */
+function ClipSpotlight({ clips, place, animate }: { clips: ClipInfo[]; place: number; animate: boolean }) {
+  const winner = place === 1;
+  const n = clips.length;
+  const perRow = n <= 3 ? n : Math.ceil(n / 2);
+  const gap = n === 1 ? 0 : 56;
+  const width = Math.min(n === 1 ? (winner ? 580 : 520) : n === 2 ? 500 : n === 3 ? 420 : 260, (1760 - gap * (perRow - 1)) / perRow);
+  const height = Math.round((width * 9) / 16);
+  const titleSize = n === 1 ? (winner ? 50 : 44) : n <= 3 ? 32 : 20;
+  return (
+    <div className="flex flex-wrap items-start justify-center" style={{ columnGap: gap, rowGap: 24, maxWidth: perRow * (width + 12) + gap * (perRow - 1) + 4 }}>
+      {clips.map((c) => (
+        <div key={c.id} className="flex flex-col items-center" style={{ width: width + 12 }}>
+          <div className="relative" style={{ width: width + 12, height: height + 12 }}>
+            {animate && (
+              <div
+                data-seq="mystery"
+                className="mystery mystery-clip absolute inset-0"
+                style={{ fontSize: height * 0.32, animationDelay: winner ? "3.4s" : "0s" }}
+              >
+                ???
+              </div>
+            )}
+            <div data-seq="avatar" className="spot-avatar spot-clip absolute inset-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={c.thumbnailUrl} alt={c.title} style={{ width, height }} referrerPolicy="no-referrer" />
+            </div>
+          </div>
+          <div
+            data-seq="name"
+            className={`line-clamp-2 mt-6 text-center font-bold break-words ${toneGradClass(place)}`}
+            style={{ fontSize: titleSize, lineHeight: 1.15, width: n === 1 ? 1300 : width + 12 }}
+          >
+            {c.title}
+          </div>
+          <div data-seq="creator" className="mt-2 max-w-full truncate text-stone-300" style={{ fontSize: n === 1 ? 28 : n <= 3 ? 22 : 16 }}>
+            Clip von <span className="text-[var(--color-gold-light)]">{c.creatorName}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ConfettiRainDelayed() {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -453,6 +547,17 @@ function Finale({ reveal }: { reveal: PublicReveal }) {
           <div key={w.categoryId} className="animate-fade-up flex flex-col items-center tone-gold" style={{ animationDelay: `${0.6 + i * 0.25}s`, width: many ? 260 : 330 }}>
             <p className="stage-eyebrow !text-[15px] !tracking-[0.3em] text-center">{w.abbreviation || w.categoryName}</p>
             <div className="mt-6 flex justify-center gap-3">
+              {w.group.clips?.map((x) => (
+                <div key={x.id} className="spot-avatar spot-clip" style={{ padding: 4 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={x.thumbnailUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    style={{ width: (many ? 250 : 320) / Math.max(1, groupSize(w.group) * 0.95), height: (many ? 150 : 190) / Math.max(1, groupSize(w.group) * 0.95) }}
+                  />
+                </div>
+              ))}
               {w.group.nominees.map((n) => (
                 <div key={n.id} className="spot-avatar" style={{ padding: 4 }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -461,9 +566,13 @@ function Finale({ reveal }: { reveal: PublicReveal }) {
               ))}
             </div>
             <p className="font-display gold-text mt-6 max-w-full truncate text-center text-[38px]">
-              {w.group.nominees.map((n) => n.displayName).join(" & ")}
+              {w.group.clips?.length
+                ? w.group.clips.map((x) => x.title).join(" & ")
+                : w.group.nominees.map((n) => n.displayName).join(" & ")}
             </p>
-            <p className="mt-1 text-center text-[20px] text-stone-400">{w.categoryName}</p>
+            <p className="mt-1 max-w-full truncate text-center text-[20px] text-stone-400">
+              {w.group.clips?.length ? `Clip von ${w.group.clips.map((x) => x.creatorName).join(" & ")}` : w.categoryName}
+            </p>
             <p className="mt-2 text-[18px] font-semibold tracking-[0.25em] text-stone-300">
               {w.group.votes} {votesLabel(w.group.votes)}
             </p>

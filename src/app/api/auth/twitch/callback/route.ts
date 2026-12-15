@@ -11,9 +11,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  const jar = await cookies();
+  const target = jar.get("oa_next")?.value === "einreichen" ? "/einreichen" : "/";
+  jar.delete({ name: "oa_next", path: "/api/auth/twitch" });
   const fail = (code: string) => NextResponse.redirect(`${env.appUrl}/?error=${code}`);
 
-  const jar = await cookies();
   const expected = jar.get("oa_oauth_state")?.value;
   jar.delete({ name: "oa_oauth_state", path: "/api/auth/twitch" });
 
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
     });
     await createUserSession(user.id);
     void pruneSessions().catch(() => {});
-    return NextResponse.redirect(`${env.appUrl}/`);
+    return NextResponse.redirect(`${env.appUrl}${target}`);
   } catch (e) {
     console.error("[twitch-callback]", e);
     return fail(e instanceof HttpError && e.code === "TWITCH_DOWN" ? "twitch" : "auth");

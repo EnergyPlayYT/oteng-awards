@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "./env";
 import { HttpError } from "./http";
+import type { ClipInfo } from "./types";
 
 export type TwitchProfile = {
   twitchId: string;
@@ -167,6 +168,34 @@ export async function getUserById(twitchId: string): Promise<TwitchProfile | nul
   return res.data[0] ? mapHelixUser(res.data[0]) : null;
 }
 
+type HelixClip = {
+  id: string;
+  url: string;
+  title: string;
+  creator_name: string;
+  broadcaster_name: string;
+  thumbnail_url: string;
+  duration?: number;
+};
+
+/** Lädt einen Clip verbindlich über die Twitch-API. null = existiert nicht (mehr). */
+export async function getClip(clipId: string): Promise<Omit<ClipInfo, "id"> | null> {
+  if (env.twitchMock) return mockClip(clipId);
+  if (!env.twitchConfigured) throw new HttpError(503, "Twitch ist nicht konfiguriert.");
+  const res = await helix<{ data: HelixClip[] }>(`/clips?id=${encodeURIComponent(clipId)}`);
+  const c = res.data[0];
+  if (!c) return null;
+  return {
+    twitchClipId: c.id,
+    url: c.url,
+    title: c.title.trim() || "Ohne Titel",
+    creatorName: c.creator_name,
+    broadcasterName: c.broadcaster_name,
+    thumbnailUrl: c.thumbnail_url,
+    duration: typeof c.duration === "number" ? c.duration : null,
+  };
+}
+
 // ------------------------------------------------------------------ Entwicklungs-Mock
 // Nur aktiv mit TWITCH_MOCK=true UND NODE_ENV !== "production".
 
@@ -181,6 +210,24 @@ export function mockAvatar(name: string) {
 export function mockProfile(name: string): TwitchProfile {
   const login = name.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 25) || "viewer";
   return { twitchId: `mock_${login}`, login, displayName: name.slice(0, 25), avatarUrl: mockAvatar(login) };
+}
+
+/** Slugs mit „missing“ simulieren einen nicht (mehr) existierenden Clip. */
+function mockClip(slug: string): Omit<ClipInfo, "id"> | null {
+  if (/missing/i.test(slug)) return null;
+  const title = slug.replace(/([a-z])([A-Z])/g, "$1 $2").slice(0, 60);
+  let h = 0;
+  for (const ch of slug) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="272"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},50%,34%)"/><stop offset="1" stop-color="hsl(${(h + 60) % 360},60%,10%)"/></linearGradient></defs><rect width="480" height="272" fill="url(#g)"/><circle cx="360" cy="70" r="120" fill="hsl(${(h + 30) % 360},60%,45%)" opacity="0.25"/></svg>`;
+  return {
+    twitchClipId: slug,
+    url: `https://clips.twitch.tv/${slug}`,
+    title,
+    creatorName: `Clipper${h}`,
+    broadcasterName: "Oteng77",
+    thumbnailUrl: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    duration: 12 + (h % 45),
+  };
 }
 
 function mockSearch(q: string): TwitchProfile[] {
