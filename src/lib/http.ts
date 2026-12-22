@@ -5,7 +5,13 @@ import { env } from "./env";
 import { getAdmin, getUser } from "./session";
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public code?: string) {
+  constructor(
+    public status: number,
+    message: string,
+    public code?: string,
+    /** Zusätzliche Angaben für den Client, z. B. die verbleibende Cooldown-Zeit */
+    public data?: Record<string, unknown>,
+  ) {
     super(message);
   }
 }
@@ -23,7 +29,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
     return await fn();
   } catch (err) {
     if (err instanceof HttpError) {
-      return json({ error: err.message, code: err.code }, err.status);
+      return json({ ...err.data, error: err.message, code: err.code }, err.status);
     }
     if (err instanceof ZodError) {
       return json({ error: "Ungültige Eingabe.", details: err.issues.map((i) => i.message) }, 400);

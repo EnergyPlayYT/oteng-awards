@@ -178,7 +178,7 @@ footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px;text-align:ce
       <ol class="steps">
         <li>Auf <strong>„▶ Voting starten“</strong> klicken. Eine Übersicht zeigt alle Kategorien, Kandidaten und die Reihenfolge. Genau prüfen, dann bestätigen.</li>
         <li>Den Zuschauer-Link im Chat teilen.</li>
-        <li>Zuschauer melden sich mit Twitch an, wählen pro Kategorie eine Person oder einen Clip und senden ab. Jeder Twitch-Account kann genau einmal abstimmen.</li>
+        <li>Zuschauer melden sich mit Twitch an, wählen pro Kategorie eine Person oder einen Clip und senden ab. Jeder Twitch-Account kann alle 24 Stunden erneut abstimmen. Nach dem Absenden sieht er einen goldenen Countdown bis zum nächsten Vote, jede Abstimmung zählt voll. „Abgegebene Votes“ im Dashboard zählt deshalb alle Abstimmungen, nicht die Personen.</li>
         <li>Im Admin-Panel siehst du live, wie viele abgestimmt haben. Die Ergebnisse sind hinter einem Spoiler-Schalter versteckt.</li>
       </ol>
     </div>

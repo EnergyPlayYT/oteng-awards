@@ -603,6 +603,114 @@ body {
   filter: drop-shadow(0 10px 30px rgba(212, 175, 55, 0.45));
 }
 
+/* ───────────────────────── Vote-Countdown ───────────────────────── */
+
+.countdown {
+  position: relative;
+  isolation: isolate;
+  margin-top: 3rem;
+  width: min(100%, 34rem);
+  padding: 2rem 1.5rem 1.75rem;
+  border-radius: 28px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(212, 175, 55, 0.16), transparent 65%),
+    linear-gradient(180deg, rgba(20, 17, 10, 0.92), rgba(8, 8, 8, 0.92));
+  box-shadow:
+    0 30px 80px -30px rgba(212, 175, 55, 0.45),
+    inset 0 1px 0 rgba(255, 243, 196, 0.08);
+  animation: fade-up 0.9s var(--ease-lux) 0.3s both;
+}
+/* umlaufender Goldrahmen */
+.countdown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from var(--angle, 0deg), #8a6d1f, #f5d76e, #fff3c4, #d4af37, #8a6d1f, #f5d76e, #8a6d1f);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spin-angle 6s linear infinite;
+  pointer-events: none;
+}
+/* weicher Schein hinter der Karte */
+.countdown::after {
+  content: "";
+  position: absolute;
+  inset: -18% -8%;
+  z-index: -1;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(212, 175, 55, 0.22), transparent);
+  animation: breathe 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.countdown-digits {
+  margin-top: 1rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.countdown-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.6rem;
+}
+.countdown-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2.9rem, 13vw, 4.6rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  filter: drop-shadow(0 6px 22px rgba(212, 175, 55, 0.35));
+  animation:
+    countdown-tick 0.55s var(--ease-lux) both,
+    shimmer 9s linear infinite;
+}
+.countdown-label {
+  margin-top: 0.6rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-mist);
+}
+.countdown-colon {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 10vw, 3.8rem);
+  line-height: 1;
+  color: var(--color-gold);
+  animation: pulse-dot 1s steps(1, end) infinite;
+}
+.countdown-bar {
+  position: relative;
+  margin: 1.5rem auto 0;
+  height: 3px;
+  width: 80%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.14);
+}
+.countdown-bar span {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: var(--gold-gradient);
+  background-size: 220% 100%;
+  animation: shimmer 6s linear infinite;
+  transition: transform 0.4s linear;
+}
+@keyframes countdown-tick {
+  from {
+    opacity: 0.25;
+    transform: translateY(-0.18em);
+  }
+}
+
 /* ───────────────────────── Keyframes ───────────────────────── */
 
 @keyframes shimmer {

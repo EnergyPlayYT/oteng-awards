@@ -368,11 +368,26 @@ await step("11 Nutzer stimmen ab; 8 parallele Doppel-Requests ergeben genau 1 St
   assert.ok(burst.filter((r) => r.status !== 200).every((r) => r.status === 409 || r.status === 429));
   const rest = await Promise.all(voters.slice(1).map((v, i) => v.req("/api/vote", { method: "POST", json: ballot(plan[i + 1]) })));
   assert.ok(rest.every((r) => r.status === 200), rest.map((r) => JSON.stringify(r.body)).join());
+  const day = 24 * 3600 * 1000;
+  const fresh = (cd) => cd && cd.remainingMs > day - 120_000 && cd.remainingMs <= day;
+  assert.ok(fresh(rest[0].body.cooldown), `Cooldown nach dem Vote: ${JSON.stringify(rest[0].body)}`);
   const me = (await voters[3].req("/api/me")).body;
   assert.equal(me.hasVoted, true);
+  assert.ok(fresh(me.cooldown), JSON.stringify(me.cooldown));
   const again = await voters[3].req("/api/vote", { method: "POST", json: ballot(plan[0]) });
   assert.equal(again.status, 409);
-  assert.equal(again.body.code, "ALREADY_VOTED");
+  assert.equal(again.body.code, "COOLDOWN");
+  assert.ok(fresh(again.body.cooldown));
+});
+
+await step("Cooldown bleibt nach Abmelden und erneutem Login (an die Twitch-ID gebunden)", async () => {
+  const relogin = await voter("viewer3");
+  const me = (await relogin.req("/api/me")).body;
+  assert.equal(me.hasVoted, true);
+  assert.ok(me.cooldown.remainingMs > 23 * 3600 * 1000);
+  const r = await relogin.req("/api/vote", { method: "POST", json: ballot(plan[0]) });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "COOLDOWN");
 });
 
 await step("Öffentlicher Zustand verrät keine Stimmenzahlen", async () => {

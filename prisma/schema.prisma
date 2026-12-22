@@ -96,6 +96,7 @@ model VotingEvent {
   votes       Vote[]
   clipVotes   ClipVote[]
   submissions Submission[]
+  cooldowns   VoteCooldown[]
   reveal      RevealState?
 }
 
@@ -217,9 +218,8 @@ model Submission {
   @@index([userId])
 }
 
-// Teilnahme-Nachweis: genau ein Ballot pro Twitch-Account und Event.
-// Der Unique-Index ist die letzte Verteidigungslinie gegen Doppel-Votes,
-// auch bei parallel eintreffenden Requests.
+// Ein Ballot pro Abstimmung. Ein Twitch-Account darf alle 24 Stunden erneut
+// abstimmen; das sichert VoteCooldown, nicht ein Unique-Index.
 model Ballot {
   id            String   @id @default(cuid())
   eventId       String
@@ -232,7 +232,20 @@ model Ballot {
   votes     Vote[]
   clipVotes ClipVote[]
 
-  @@unique([eventId, voterTwitchId])
+  @@index([eventId, voterTwitchId])
+}
+
+// Letzte erfolgreiche Abstimmung pro Twitch-ID und Event, mit Zeitstempel der
+// Datenbank. Prüfung und Aktualisierung passieren in einer einzigen Anweisung
+// (siehe submitBallot), parallele Anfragen können den Cooldown nicht umgehen.
+model VoteCooldown {
+  eventId       String
+  voterTwitchId String
+  lastVoteAt    DateTime @default(now())
+
+  event VotingEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, voterTwitchId])
 }
 
 model Vote {
@@ -249,8 +262,6 @@ model Vote {
   category Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   nominee  Nominee     @relation(fields: [nomineeId], references: [id], onDelete: Cascade)
 
-  // Eine Stimme pro Nutzer und Kategorie
-  @@unique([eventId, voterTwitchId, categoryId])
   @@index([categoryId, nomineeId])
 }
 
@@ -270,7 +281,6 @@ model ClipVote {
   clip     Clip        @relation(fields: [clipId], references: [id], onDelete: Cascade)
 
   // Eine Stimme pro Nutzer und Kategorie
-  @@unique([eventId, voterTwitchId, categoryId])
   @@index([categoryId, clipId])
 }
 

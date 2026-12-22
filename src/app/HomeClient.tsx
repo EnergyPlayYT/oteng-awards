@@ -6,11 +6,15 @@ import { api, ApiError, Avatar, ConfirmModal, ErrorNote, GoldTwitchLogo, Spinner
 import { ClipPlayerModal, ClipThumb } from "@/components/clips";
 import { isClipCategory } from "@/lib/results";
 import { useLiveState } from "@/components/useLiveState";
+import { VoteCountdown } from "@/components/VoteCountdown";
+import type { VoteCooldown } from "@/lib/cooldown";
 import type { ClipInfo, PublicState, PublicVotingCategory } from "@/lib/types";
 
 type Me = {
   user: { twitchId: string; login: string; displayName: string; avatarUrl: string } | null;
+  /** true, solange der 24-Stunden-Cooldown läuft */
   hasVoted: boolean;
+  cooldown: VoteCooldown | null;
   mockLogin: boolean;
 };
 
@@ -32,7 +36,7 @@ export default function HomeClient({ channelUrl }: { channelUrl: string }) {
     try {
       setMe(await api<Me>("/api/me"));
     } catch {
-      setMe({ user: null, hasVoted: false, mockLogin: false });
+      setMe({ user: null, hasVoted: false, cooldown: null, mockLogin: false });
     }
   }, []);
 
@@ -58,14 +62,25 @@ export default function HomeClient({ channelUrl }: { channelUrl: string }) {
 
   let content: React.ReactNode;
   if (!state || !me) content = <Loading />;
-  else if (me.user && me.hasVoted) content = <ThankYou channelUrl={channelUrl} />;
+  else if (me.user && me.hasVoted)
+    content = (
+      <ThankYou
+        channelUrl={channelUrl}
+        cooldown={state.status === "VOTING" ? me.cooldown : null}
+        onExpire={loadMe}
+      />
+    );
   else if (state.status === "SETUP") content = <Waiting me={me} loginError={loginError} />;
   else if (state.status === "VOTING") {
     content = me.user ? (
       <Voting
         state={state}
         user={me.user}
-        onVoted={() => setMe({ ...me, hasVoted: true })}
+        onVoted={(r) => {
+          const cooldown = (r as { cooldown?: VoteCooldown } | undefined)?.cooldown;
+          if (cooldown) setMe({ ...me, hasVoted: true, cooldown });
+          else void loadMe();
+        }}
         onLogout={logout}
         onAlreadyVoted={loadMe}
       />
@@ -169,7 +184,7 @@ function LoginGate({ loginError, mock }: { loginError: string | null; mock: bool
         Deine Stimme entscheidet über die Gewinner des Jahres.
       </p>
       <p className="animate-fade-up delay-3 mt-4 max-w-md text-sm leading-relaxed text-stone-400">
-        Melde dich mit deinem Twitch-Account an. Jeder Account kann genau einmal abstimmen – wir speichern
+        Melde dich mit deinem Twitch-Account an. Jeder Account kann alle 24 Stunden abstimmen – wir speichern
         nur Benutzername, Profilbild und Twitch-ID.
       </p>
       <div className="animate-fade-up delay-4 mt-10 flex w-full max-w-sm flex-col items-center gap-4">
@@ -211,7 +226,15 @@ function Closed({ live, channelUrl }: { live: boolean; channelUrl: string }) {
   );
 }
 
-function ThankYou({ channelUrl }: { channelUrl: string }) {
+function ThankYou({
+  channelUrl,
+  cooldown,
+  onExpire,
+}: {
+  channelUrl: string;
+  cooldown: VoteCooldown | null;
+  onExpire: () => void;
+}) {
   return (
     <Center>
       <div className="animate-fade-up">
@@ -226,6 +249,7 @@ function ThankYou({ channelUrl }: { channelUrl: string }) {
       <p className="font-serif animate-fade-up delay-3 mt-6 max-w-xl text-xl italic leading-relaxed text-stone-300 sm:text-2xl">
         Deine Stimme wurde erfolgreich abgegeben. Du hast einen Teil der Oteng Award&apos;s mitgestaltet.
       </p>
+      {cooldown && <VoteCountdown remainingMs={cooldown.remainingMs} onExpire={onExpire} />}
       <a
         href={channelUrl}
         target="_blank"
@@ -254,7 +278,8 @@ export function Voting({
 }: {
   state: PublicState;
   user: NonNullable<Me["user"]>;
-  onVoted: () => void;
+  /** Erhält die Antwort des Servers (enthält den neuen Cooldown). */
+  onVoted: (result?: unknown) => void;
   onLogout?: () => void;
   onAlreadyVoted?: () => void;
   /** Überträgt den Stimmzettel. Der Testbereich im Admin speichert ihn nur lokal. */
@@ -303,15 +328,15 @@ export function Voting({
       // Personen- und Clip-Stimmen getrennt übertragen
       const pick = (clip: boolean) =>
         Object.fromEntries(categories.filter((c) => isClipCategory(c) === clip && valid[c.id]).map((c) => [c.id, valid[c.id]]));
-      await send({ selections: pick(false), clipSelections: pick(true) });
+      const result = await send({ selections: pick(false), clipSelections: pick(true) });
       try {
         localStorage.removeItem(storageKey);
       } catch {}
       setConfirm(false);
-      onVoted();
+      onVoted(result);
     } catch (e) {
       setConfirm(false);
-      if (e instanceof ApiError && e.code === "ALREADY_VOTED") onAlreadyVoted?.();
+      if (e instanceof ApiError && (e.code === "COOLDOWN" || e.code === "ALREADY_VOTED")) onAlreadyVoted?.();
       else setError(e instanceof Error ? e.message : "Unbekannter Fehler");
     } finally {
       setBusy(false);

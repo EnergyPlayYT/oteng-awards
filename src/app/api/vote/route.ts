@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     rateLimit(`vote:${user.twitchId}`, 10, 60_000);
     rateLimit(`vote-ip:${clientIp(req)}`, 60, 60_000);
     const { selections, clipSelections } = Body.parse(await req.json());
-    await submitBallot(user, selections, clipSelections);
-    return json({ ok: true });
+    const cooldown = await submitBallot(user, selections, clipSelections);
+    return json({ ok: true, cooldown });
   });
 }

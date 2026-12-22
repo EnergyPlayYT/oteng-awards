@@ -6,6 +6,7 @@ import { computeResults, entryCount, isClipCategory } from "./results";
 import { applyRevealAction, findRevealedClip, publicReveal, RevealError, type RevealAction } from "./reveal";
 import type { CategoryType, ClipInfo, ConfigCategory, EventResults, FrozenConfig, PublicState, RevealPosition } from "./types";
 import { notifyChange } from "./realtime";
+import { formatCountdown, VOTE_COOLDOWN_MS, type VoteCooldown } from "./cooldown";
 
 export type Tx = Prisma.TransactionClient;
 
@@ -417,10 +418,10 @@ export async function submitBallot(
   user: { id: string; twitchId: string },
   selections: Record<string, string>,
   clipSelections: Record<string, string> = {},
-) {
+): Promise<VoteCooldown> {
   const event = await getCurrentEvent();
   try {
-    await prisma.$transaction(
+    return await prisma.$transaction(
       async (tx) => {
         const locked = await lockEvent(tx, event.id, "SHARE");
         if (locked.status !== "VOTING") throw new HttpError(409, "Das Voting ist nicht (mehr) geöffnet.", "CLOSED");
@@ -441,6 +442,27 @@ export async function submitBallot(
           }
         }
 
+        // Cooldown prüfen und setzen in EINER Anweisung, mit der Uhr der Datenbank.
+        // Gibt es schon einen Eintrag, wird er nur überschrieben, wenn er mindestens
+        // 24 Stunden alt ist. Parallele Anfragen warten auf die Zeilensperre und
+        // sehen danach den neuen Zeitstempel, also kommt höchstens eine durch.
+        const secs = cooldownSeconds();
+        const claimed = await tx.$queryRaw<{ ok: number }[]>`
+          INSERT INTO "VoteCooldown" ("eventId", "voterTwitchId", "lastVoteAt")
+          VALUES (${event.id}, ${user.twitchId}, now() AT TIME ZONE 'UTC')
+          ON CONFLICT ("eventId", "voterTwitchId") DO UPDATE SET "lastVoteAt" = EXCLUDED."lastVoteAt"
+          WHERE "VoteCooldown"."lastVoteAt" <= (now() AT TIME ZONE 'UTC') - ${secs}::int * interval '1 second'
+          RETURNING 1 AS ok`;
+        if (claimed.length === 0) {
+          const cd = await readCooldown(tx, event.id, user.twitchId);
+          throw new HttpError(
+            409,
+            `Du hast bereits abgestimmt. Nächster Vote in ${formatCountdown(cd?.remainingMs ?? 0)}.`,
+            "COOLDOWN",
+            { cooldown: cd },
+          );
+        }
+
         const ballot = await tx.ballot.create({
           data: { eventId: event.id, userId: user.id, voterTwitchId: user.twitchId },
         });
@@ -451,24 +473,44 @@ export async function submitBallot(
         await tx.clipVote.createMany({
           data: clipCats.map((c) => ({ ...base, categoryId: c.id, clipId: clipSelections[c.id] })),
         });
+        return { remainingMs: secs * 1000, nextVoteAt: new Date(Date.now() + secs * 1000).toISOString() };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 10_000 },
     );
   } catch (e) {
+    // Gleichzeitiges erstes Anlegen derselben Zeile (Primärschlüssel)
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      throw new HttpError(409, "Du hast bereits abgestimmt.", "ALREADY_VOTED");
+      throw new HttpError(409, "Du hast bereits abgestimmt.", "COOLDOWN");
     }
     throw e;
   }
 }
 
-export async function hasVoted(twitchId: string) {
+/**
+ * 24 Stunden. Nur lokal (nicht in Produktion) lässt sich die Dauer zum Testen
+ * über VOTE_COOLDOWN_SECONDS verkürzen.
+ */
+function cooldownSeconds() {
+  const dev = process.env.NODE_ENV !== "production" ? Number(process.env.VOTE_COOLDOWN_SECONDS) : NaN;
+  return Number.isInteger(dev) && dev > 0 ? dev : VOTE_COOLDOWN_MS / 1000;
+}
+
+/** Verbleibender Cooldown, gerechnet mit der Uhr der Datenbank. null = darf abstimmen. */
+async function readCooldown(db: Tx, eventId: string, twitchId: string): Promise<VoteCooldown | null> {
+  const secs = cooldownSeconds();
+  const rows = await db.$queryRaw<{ remaining: number; next: Date }[]>`
+    SELECT EXTRACT(EPOCH FROM ("lastVoteAt" + ${secs}::int * interval '1 second' - (now() AT TIME ZONE 'UTC')))::float8 * 1000 AS remaining,
+           "lastVoteAt" + ${secs}::int * interval '1 second' AS next
+    FROM "VoteCooldown" WHERE "eventId" = ${eventId} AND "voterTwitchId" = ${twitchId}`;
+  const r = rows[0];
+  if (!r || r.remaining <= 0) return null;
+  return { remainingMs: Math.ceil(r.remaining), nextVoteAt: new Date(r.next).toISOString() };
+}
+
+/** Cooldown des Nutzers im aktuellen Event (an die Twitch-ID gebunden). */
+export async function getVoteCooldown(twitchId: string) {
   const event = await getCurrentEvent();
-  const b = await prisma.ballot.findUnique({
-    where: { eventId_voterTwitchId: { eventId: event.id, voterTwitchId: twitchId } },
-    select: { id: true },
-  });
-  return Boolean(b);
+  return readCooldown(prisma as unknown as Tx, event.id, twitchId);
 }
 
 // ------------------------------------------------------------------ Lesesichten

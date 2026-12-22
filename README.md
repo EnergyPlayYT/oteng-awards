@@ -31,7 +31,7 @@ Die Twitch-Voting-Plattform mit Admin-Dashboard und cinematischer Live-Preisverl
 
 | Regel | Umsetzung |
 |---|---|
-| Ein Twitch-Account stimmt genau einmal pro Event ab | Unique-Index `Ballot(eventId, voterTwitchId)` + Transaktion |
+| Ein Twitch-Account stimmt höchstens alle 24 Stunden ab | Tabelle `VoteCooldown(eventId, voterTwitchId)`: Prüfen und Setzen in einer `INSERT … ON CONFLICT … WHERE`-Anweisung mit der Uhr der Datenbank; lokal per `VOTE_COOLDOWN_SECONDS` verkürzbar (nicht in Produktion) |
 | Eine Stimme pro Kategorie | Unique-Index `Vote(eventId, voterTwitchId, categoryId)` |
 | Eine Clip-Stimme pro Clip-Kategorie | Unique-Index `ClipVote(eventId, voterTwitchId, categoryId)`, getrennt von Kandidatenstimmen |
 | Einsendungen nur vor dem Start, jede nur einmal übernommen | Row-Lock auf dem Event + Status der Einsendung |

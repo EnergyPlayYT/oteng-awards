@@ -112,7 +112,8 @@ export default function Datenschutz() {
           <p>
             Der Zugangsschlüssel, den Twitch beim Login ausstellt, wird sofort nach dem Abruf dieser Angaben bei Twitch
             widerrufen und nicht gespeichert. Die Daten nutzen wir, um dich anzumelden, deinen Namen und dein
-            Profilbild anzuzeigen und sicherzustellen, dass jeder Twitch-Account nur einmal abstimmen kann.
+            Profilbild anzuzeigen und sicherzustellen, dass jeder Twitch-Account höchstens alle 24 Stunden abstimmen kann. Dafür speichern wir
+            zu deiner Twitch-ID den Zeitpunkt deiner letzten Abstimmung.
             Rechtsgrundlage ist die Durchführung des Votings, an dem du teilnehmen möchtest (Art. 6 Abs. 1 lit. b
             DSGVO).
           </p>
